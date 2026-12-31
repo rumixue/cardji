@@ -84,6 +84,30 @@ async function takeQuota(ip, ipLimit, globalLimit, env, waitUntil) {
   return { ok: true, remaining: ipLimit - n - 1 };
 }
 
+async function workersAnswer(env, body) {
+  try {
+    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+      messages: body.messages,
+      temperature: body.temperature,
+      max_tokens: body.max_tokens,
+      stream: false,
+    });
+    const content = result.response?.trim();
+    if (!content) throw new Error('Empty response');
+    const headers = { 'Cache-Control': 'no-store', 'X-CardJi-Provider': 'workers-ai' };
+    if (!body.stream) {
+      return json({ choices: [{ message: { role: 'assistant', content } }] }, 200, headers);
+    }
+    const chunk = JSON.stringify({ choices: [{ delta: { content } }] });
+    return new Response('data: ' + chunk + '\n\ndata: [DONE]\n\n', {
+      headers: { ...headers, 'Content-Type': 'text/event-stream; charset=utf-8' },
+    });
+  } catch (error) {
+    console.warn('Workers AI unavailable', error.code || 'no_result');
+    return json({ message: 'Model temporarily unavailable' }, 503);
+  }
+}
+
 export async function onRequestPost(context) {
   const { request, env, waitUntil } = context;
   const reqUrl = new URL(request.url);
@@ -96,7 +120,7 @@ export async function onRequestPost(context) {
   }
 
   const apiKey = String(env.AI_KEY || '').trim().replace(/^Bearer +/i, '').trim();
-  if (!apiKey) {
+  if (!apiKey && !env.AI) {
     return json({ message: 'Model is not configured on the server' }, 503);
   }
 
@@ -158,7 +182,10 @@ export async function onRequestPost(context) {
     stream,
   };
 
+  if (!apiKey) return workersAnswer(env, upstreamBody);
   let upstream;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
   try {
     upstream = await fetch(`${base}/chat/completions`, {
       method: 'POST',
@@ -167,12 +194,20 @@ export async function onRequestPost(context) {
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify(upstreamBody),
+      signal: controller.signal,
     });
   } catch (e) {
+    if (env.AI) return workersAnswer(env, upstreamBody);
     return json({ message: 'Upstream network error' }, 502);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!upstream.ok) {
+    if (env.AI && ([401, 403, 404, 408, 429].includes(upstream.status) || upstream.status >= 500)) {
+      await upstream.body?.cancel().catch(() => {});
+      return workersAnswer(env, upstreamBody);
+    }
     let detail = '';
     try { detail = (await upstream.text()).slice(0, 300); } catch (e) {}
     const status = upstream.status === 429 ? 429 : (upstream.status >= 500 ? 502 : upstream.status);
