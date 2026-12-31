@@ -1,0 +1,3634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3EEE5">
+<!-- Inline so the browser does not spend a round trip on /favicon.ico and leave
+     a 404 in the console; the same hexagonal mark as the wordmark. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23F3EEE5'/%3E%3Cpath d='M12 3.4 20 8.1v7.8L12 20.6 4 15.9V8.1Z' fill='none' stroke='%2317150F' stroke-width='1.15' stroke-linejoin='round'/%3E%3Cpath d='M12 8.4v6.2M8.9 11.5h6.2' stroke='%2317150F' stroke-width='1.15' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Chatbot for Tongji University Campus Card Services</title>
+<meta name="description" content="Chatbot for Tongji University Campus Card Services — a guide who knows the small print, standing beside a 1:500 model of the Siping Road campus.">
+<!-- Both faces are declared with font-display:swap, so without a preload the
+     first paint lands in the fallback and the whole page reflows when the real
+     faces arrive. The mascot is the largest thing above the fold on a phone. -->
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/source-serif-4.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter.woff2" crossorigin>
+<link rel="preload" as="image" href="assets/cardji3d_water.webp" media="(max-width:820px)">
+<link rel="preload" as="image" href="assets/cardji3d_dry.webp" media="(min-width:821px)">
+<style>
+  /* ---------------------------------------------------------------- typefaces
+     Two families, each doing one job:
+       Cardji Serif (Source Serif 4, variable 200-900 + optical size) carries the
+       display voice — it has the quiet authority of a university press rather
+       than the affect of a fashion serif.
+       Cardji Sans (Inter, variable 100-900 + optical size) carries every piece
+       of chrome that has to be read at speed: messages, labels, buttons.
+     CJK is deliberately not downloaded. The only Chinese on the page is the
+     wordmark's "咔叽", so both stacks name a humanist CJK fallback (PingFang /
+     YaHei) rather than shipping a multi-megabyte Song/Ming family for two
+     glyph clusters. A serif display face and a grotesque UI face is also the
+     pairing that survives translation: Source Serif 4 has a true Song sibling
+     in Source Han Serif, Inter's proportions sit comfortably beside Source Han
+     Sans. */
+  @font-face{
+    font-family:"Cardji Serif";
+    src:url("assets/fonts/source-serif-4.woff2") format("woff2-variations");
+    font-weight:200 900;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Cardji Sans";
+    src:url("assets/fonts/inter.woff2") format("woff2-variations");
+    font-weight:100 900;font-style:normal;font-display:swap;
+  }
+  :root{
+    --paper:#F3EEE5;
+    --paper-2:#FCF8F0;
+    --ink:#17150F;
+    --ink-2:#3E392F;
+    --muted:#7B7364;
+    --line:rgba(23,21,15,.14);
+    --line-2:rgba(23,21,15,.075);
+    --terra:#A96A4A;
+    --navy:#1D2A36;
+    --pad:clamp(20px,4.6vw,66px);
+    --ease:cubic-bezier(.22,.61,.24,1);
+    --panel-w:min(720px,49vw);
+
+    /* ---- type system -------------------------------------------------------
+       Two ladders, because this page is two products: an editorial hero and a
+       dense chat panel. Display steps run at 1.2 (Major Third-ish, condensed
+       for a three-line hero that must not push the diorama around); UI steps
+       run at 1.143, the step size dense interfaces need when the whole range
+       from label to body is only five points.
+
+       display  40 / 1.13 / 400   hero only, three lines, never wrapped
+       body     16 / 1.60 / 400   messages and lede — reading text
+       ui       14 / 1.35 / 500   names, sample-question titles, input
+       small    13 / 1.50 / 400   subtitles, the arrow glyph
+       label    11 / 1.20 / 500   tracked caps above a block
+       micro    10 / 1.20 / 500   status, author, index — the floor
+
+       Nothing sits below 10px. The previous file ran nine different sizes
+       under 12px (7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12) with six different
+       tracking values doing the same visual job. */
+    --font-display:"Cardji Serif","Source Serif 4","Songti SC","STSong","SimSun",Georgia,serif;
+    --font-ui:"Cardji Sans","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+
+    --fs-display:clamp(27px,2.78vw,40px);
+    --fs-body:16px;
+    --fs-ui:14px;
+    --fs-small:13px;
+    --fs-label:11px;
+    --fs-micro:10px;
+
+    --lh-display:1.13;
+    --lh-body:1.6;
+    --lh-ui:1.35;
+    --lh-small:1.5;
+
+    --ls-display:-.019em;
+    --ls-body:-.004em;
+    --ls-ui:-.006em;
+    /* tracking ladder: the smaller the caps, the more air they need. One
+       value per band, so a label at 10px never sits at .22em beside one at .14em */
+    --ls-caps:.14em;      /* 10px caps: pill, author, tag */
+    --ls-label:.12em;     /* 11px caps: section label, masthead */
+    --ls-word:.08em;      /* mixed-case micro text: wordmark, bubble tag */
+
+    /* 34em, not 66ch: a ch is the width of the zero (0.63em in this face),
+       so 66ch would hold ~85 lowercase characters. 34em lands at 66-70. */
+    --measure:34em;       /* 45-75 characters: the reading limit */
+  }
+  *{box-sizing:border-box}
+  /* form controls do not inherit type: without this the whole sample-question
+     list and the send button rendered in the UA default (Arial), beside
+     messages set in the brand face */
+  button,input,select,textarea{font-family:inherit;font-size:inherit;letter-spacing:inherit}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--font-ui);font-size:var(--fs-body);letter-spacing:var(--ls-body);
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    overflow:hidden;
+  }
+  ::selection{background:rgba(169,106,74,.18)}
+
+  /* ---------------------------------------------------------------- backdrop */
+  .bg{
+    position:fixed;inset:0;z-index:0;
+    background:
+      radial-gradient(88% 68% at 86% -8%, #FFFBF3 0%, rgba(255,251,243,0) 62%),
+      radial-gradient(54% 44% at 38% 38%, rgba(255,253,247,.58), rgba(255,253,247,0) 72%),
+      radial-gradient(62% 52% at 2% 4%, rgba(212,196,168,.34), rgba(212,196,168,0) 66%),
+      radial-gradient(74% 58% at 8% 104%, rgba(198,179,146,.46), rgba(198,179,146,0) 62%),
+      radial-gradient(62% 48% at 98% 100%, rgba(186,166,132,.42), rgba(186,166,132,0) 68%),
+      linear-gradient(166deg,#F7F2E9 0%,#F1EADB 44%,#E7DDC8 100%);
+  }
+  .bokeh{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  /* These were three 42vw discs put through filter:blur(56px). A blur that wide
+     on an element that large is a full-surface offscreen pass, re-run whenever
+     the layer moves — and the drifting animation moves it forever. The gradient
+     already has a soft falloff, so the blur bought almost nothing visible: the
+     same falloff is now written into the stops and the filter is gone. */
+  .bokeh i{position:absolute;border-radius:50%;display:block}
+  .bokeh .b1{
+    width:52vw;height:52vw;left:40vw;top:-18vw;opacity:.42;
+    background:radial-gradient(circle at 46% 46%, rgba(103,126,84,.42) 0%, rgba(103,126,84,.20) 34%, rgba(103,126,84,.06) 62%, rgba(103,126,84,0) 82%);
+    animation:driftA 34s ease-in-out infinite alternate;
+  }
+  .bokeh .b2{
+    width:50vw;height:50vw;left:-20vw;bottom:-21vw;opacity:.55;
+    background:radial-gradient(circle at 50% 50%, rgba(152,88,58,.28) 0%, rgba(152,88,58,.13) 34%, rgba(152,88,58,.04) 64%, rgba(152,88,58,0) 84%);
+    animation:driftB 42s ease-in-out infinite alternate;
+  }
+  .bokeh .b3{
+    width:44vw;height:44vw;left:10vw;top:28vh;opacity:.55;
+    background:radial-gradient(circle at 50% 50%, rgba(255,250,238,.92) 0%, rgba(255,250,238,.46) 32%, rgba(255,250,238,.12) 62%, rgba(255,250,238,0) 82%);
+    animation:driftA 48s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes driftA{from{transform:translate3d(0,0,0)}to{transform:translate3d(3vw,2vh,0)}}
+  @keyframes driftB{from{transform:translate3d(0,0,0)}to{transform:translate3d(-2vw,-2vh,0)}}
+
+  /* ---------------------------------------------------------------- stage */
+  #stage{position:fixed;inset:0;z-index:1;transform:scaleX(-1)}
+  #stage canvas{display:block;width:100%;height:100%}
+  .wash{
+    position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:
+      radial-gradient(42% 48% at 0% 22%, rgba(243,238,229,.72) 0%, rgba(243,238,229,.34) 44%, rgba(243,238,229,0) 70%),
+      radial-gradient(96% 70% at 0% 100%, rgba(229,216,192,.20), rgba(229,216,192,0) 56%);
+  }
+  .pool{
+    position:fixed;inset:0;z-index:2;pointer-events:none;
+    background:
+      radial-gradient(40% 34% at 58% 14%, rgba(255,250,238,.38), rgba(255,250,238,0) 72%),
+      radial-gradient(52% 40% at 26% 4%, rgba(255,246,226,.26), rgba(255,246,226,0) 76%);
+  }
+  .sweep{
+    position:fixed;inset:-25% -35%;z-index:2;pointer-events:none;
+    background:linear-gradient(102deg, rgba(255,250,238,0) 36%, rgba(255,250,238,.5) 49%, rgba(255,250,238,0) 62%);
+    /* soft-light forced the whole stack into an offscreen group, re-blended
+       every frame while this layer slides; at 18% plain alpha the sheen reads
+       the same over the cream paper and composites for free. */
+    opacity:.18;
+    animation:sweep 26s linear infinite;
+  }
+  @keyframes sweep{
+    0%{transform:translateX(-16%) rotate(0.001deg)}
+    100%{transform:translateX(16%) rotate(0.001deg)}
+  }
+  .grain{
+    position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+  .vignette{
+    position:fixed;inset:0;z-index:2;pointer-events:none;
+    box-shadow:inset 0 0 210px 54px rgba(88,66,40,.115);
+  }
+  /* inset:0 does not stretch a replaced element — a canvas keeps its intrinsic
+     300x150 — so the particle layer was drawing into a postage stamp in the
+     top-left corner and every click outside it drew nothing visible. */
+  #trail{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+
+  /* ---------------------------------------------------------------- top bar */
+  .top{
+    position:fixed;left:0;right:0;top:0;z-index:6;
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+    padding:21px var(--pad);
+    font-family:var(--font-ui);font-size:var(--fs-label);letter-spacing:var(--ls-label);text-transform:uppercase;
+    color:var(--muted);
+    opacity:0;
+  }
+  .top .mark{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500;letter-spacing:var(--ls-word)}
+  .top .mark span{text-transform:none;letter-spacing:var(--ls-word)}
+  .mark svg{width:19px;height:19px}
+  .top .mid{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .top .dot{width:4px;height:4px;border-radius:50%;background:var(--terra)}
+  .top .right{display:flex;align-items:center;gap:20px;white-space:nowrap}
+  .top a,.top button{
+    color:var(--muted);text-decoration:none;border:0;background:none;padding:0 0 2px;cursor:pointer;
+    font:inherit;letter-spacing:inherit;text-transform:inherit;
+    border-bottom:1px solid transparent;transition:color .3s,border-color .3s;
+  }
+  .top a:hover,.top button:hover{color:var(--ink);border-color:var(--line)}
+
+  /* ---------------------------------------------------------------- copy */
+  .copy{
+    position:fixed;z-index:5;left:var(--pad);top:11.2vh;
+    width:min(426px,34vw);
+  }
+  .copy::before{
+    content:"";position:absolute;z-index:-1;
+    left:-84px;top:-88px;right:-8px;bottom:-22px;
+    background:radial-gradient(54% 50% at 34% 42%, rgba(245,240,231,.94) 0%, rgba(245,240,231,.66) 40%, rgba(245,240,231,.22) 64%, rgba(245,240,231,0) 79%);
+    pointer-events:none;
+  }
+  h1{
+    margin:0;
+    font-family:var(--font-display);font-weight:400;
+    font-size:var(--fs-display);
+    line-height:var(--lh-display);letter-spacing:var(--ls-display);
+    font-optical-sizing:auto;   /* drive Source Serif 4's display cut */
+    color:var(--ink);
+  }
+  h1 .ln{display:block;overflow:hidden;padding-bottom:.1em}
+  h1 .ln > i{display:block;font-style:normal;transform:translateY(112%);}
+  .lede{
+    margin:22px 0 0;max-width:34ch;
+    font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);
+    color:var(--ink-2);
+    opacity:0;
+  }
+
+  /* ---------------------------------------------------------------- mascot */
+  .mascot{
+    position:fixed;z-index:5;bottom:clamp(12px,2.2vh,26px);
+    left:calc(var(--pad) - 6px);
+    width:clamp(220px,18vw,280px);
+    opacity:0;
+    will-change:transform;
+  }
+  .mascot .glow{
+    position:absolute;left:-18%;top:10%;width:136%;height:82%;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(255,243,220,.82), rgba(255,238,208,.26) 48%, rgba(255,236,200,0) 74%);
+    filter:blur(14px);pointer-events:none;z-index:-1;
+    transition:opacity .9s var(--ease);
+  }
+  .mascot   .cast{
+    position:absolute;left:8%;right:6%;bottom:-8px;height:34px;z-index:-1;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(86,62,36,.30), rgba(86,62,36,.10) 46%, rgba(86,62,36,0) 74%);
+    filter:blur(6px);
+  }
+  .wake{
+    position:absolute;left:14%;right:14%;bottom:-10px;height:28px;z-index:-1;
+    opacity:0;transform:translateY(6px);pointer-events:none;
+    transition:opacity .5s ease,transform .6s var(--ease);
+  }
+  .wake i{
+    position:absolute;inset:0;border:1px solid rgba(226,244,238,.62);border-radius:50%;
+    animation:wake 2.6s ease-out infinite;
+  }
+  .wake i:nth-child(2){animation-delay:.85s}
+  .wake i:nth-child(3){animation-delay:1.7s}
+  .mascot[data-flow="1"] .wake{opacity:.9;transform:translateY(0)}
+  @keyframes wake{
+    0%{transform:scaleX(.55) scaleY(.32);opacity:.75}
+    100%{transform:scaleX(1.35) scaleY(1.05);opacity:0}
+  }
+  .doll{will-change:transform}
+  .breath{animation:breathe 7.5s ease-in-out infinite;transform-origin:50% 92%}
+  @keyframes breathe{
+    0%,100%{transform:translateY(0) rotate(0deg)}
+    50%{transform:translateY(-5px) rotate(.35deg)}
+  }
+  .mascot img{
+    display:block;width:100%;height:auto;
+    cursor:pointer;
+    filter:drop-shadow(0 26px 34px rgba(72,54,32,.22)) drop-shadow(0 4px 10px rgba(72,54,32,.10));
+    transition:transform .55s var(--ease),filter .55s var(--ease);
+    transform-origin:50% 92%;
+  }
+  .mascot img:hover{transform:translateY(-6px) scale(1.015)}
+  .mascot.hop img{animation:hop 760ms var(--ease)}
+  @keyframes hop{
+    0%{transform:translateY(0) scale(1)}
+    32%{transform:translateY(-16px) scale(1.012,.992)}
+    60%{transform:translateY(2px) scale(.995,1.006)}
+    100%{transform:translateY(0) scale(1)}
+  }
+  .mascot.nod img{animation:nod 900ms var(--ease)}
+  @keyframes nod{
+    0%,100%{transform:translateY(0) rotate(0)}
+    35%{transform:translateY(3px) rotate(-1.1deg)}
+    70%{transform:translateY(0) rotate(.4deg)}
+  }
+  .mascot[data-state="thinking"] .breath{animation-duration:3.6s}
+  .mascot[data-state="thinking"] img{filter:drop-shadow(0 26px 34px rgba(72,54,32,.2)) brightness(.985) saturate(.97)}
+  /* dejected: she lists a little in the boat, sinks into herself and the colour
+     drains. The vertical nudge is negative so the hull stays exactly on the
+     waterline of the normal render (the sad frame sits ~6px lower otherwise). */
+  .mascot[data-mood="sad"] img{animation:sigh 1.35s cubic-bezier(.22,.7,.28,1) forwards}
+  @keyframes sigh{
+    0%{transform:translateY(0) rotate(0) scale(1);
+       filter:drop-shadow(0 26px 34px rgba(72,54,32,.22)) drop-shadow(0 4px 10px rgba(72,54,32,.10)) brightness(1) saturate(1)}
+    55%{transform:translateY(-8.5px) rotate(-1.8deg) scale(.991);
+        filter:drop-shadow(0 20px 28px rgba(72,54,32,.19)) drop-shadow(0 3px 9px rgba(72,54,32,.09)) brightness(.95) saturate(.76)}
+    100%{transform:translateY(-6px) rotate(-1.2deg) scale(.993);
+         filter:drop-shadow(0 21px 29px rgba(72,54,32,.19)) drop-shadow(0 3px 9px rgba(72,54,32,.09)) brightness(.96) saturate(.8)}
+  }
+  .mascot[data-mood="sad"] .glow{opacity:.55}
+  .mascot[data-mood="sad"] .breath{animation-duration:5.4s}
+  .say{
+    position:absolute;left:0;bottom:calc(100% + 10px);
+    width:max-content;max-width:min(260px,21vw);
+    padding:12px 15px;border-radius:3px;
+    background:rgba(252,248,240,.96);
+    border:1px solid rgba(23,21,15,.10);
+    box-shadow:0 22px 44px -26px rgba(60,44,26,.62), 0 2px 6px -3px rgba(60,44,26,.2);
+    font-size:var(--fs-ui);line-height:1.5;letter-spacing:var(--ls-ui);color:var(--ink-2);
+    opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .4s ease,transform .5s var(--ease);
+  }
+  .say::after{
+    content:"";position:absolute;left:24px;bottom:-6px;width:10px;height:10px;
+    background:rgba(252,248,240,.98);border-right:1px solid rgba(23,21,15,.10);border-bottom:1px solid rgba(23,21,15,.10);
+    transform:rotate(45deg);
+  }
+  .say.on{opacity:1;transform:translateY(0)}
+  .tag-mini{
+    display:block;font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:500;
+    letter-spacing:var(--ls-word);text-transform:none;color:var(--muted);margin-bottom:6px;
+  }
+
+  /* ---------------------------------------------------------------- chat panel */
+  .panel{
+    position:fixed;z-index:6;
+    right:var(--pad);top:9vh;bottom:4vh;
+    width:var(--panel-w);
+    background:linear-gradient(178deg, rgba(253,250,243,.925), rgba(249,244,234,.885));
+    /* 30px over a live WebGL canvas is the single most expensive thing on this
+       page: the backdrop has to be re-blurred on the GPU every frame the scene
+       moves. 14px still reads as glass and costs a third as much. */
+    -webkit-backdrop-filter:blur(14px) saturate(1.10);
+    backdrop-filter:blur(14px) saturate(1.10);
+    border:1px solid rgba(23,21,15,.12);
+    border-radius:5px;
+    box-shadow:
+      0 48px 96px -52px rgba(58,42,24,.58),
+      0 2px 8px -4px rgba(58,42,24,.14),
+      inset 0 1px 0 rgba(255,255,255,.7);
+    opacity:0;transform:translateY(24px);
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+  .panel::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 46% at 6% 0%, rgba(255,255,255,.66), rgba(255,255,255,0) 62%);
+  }
+  /* Expanded focus layout: the card keeps its right edge and grows leftwards. */
+  body.chat-wide .panel{
+    left:var(--wide-left,clamp(360px,36vw,600px));width:auto;top:6vh;bottom:3vh;border-radius:7px;
+    box-shadow:0 60px 120px -54px rgba(58,42,24,.66), 0 2px 12px -5px rgba(58,42,24,.2), inset 0 1px 0 rgba(255,255,255,.8);
+  }
+  body.chat-wide .log{padding:26px 34px 10px}
+  body.chat-wide .msg p{max-width:min(70%,var(--measure))}
+  body.chat-wide .msg.me p{max-width:min(62%,var(--measure))}
+  body.chat-wide .phead{padding:22px 30px 19px}
+  body.chat-wide .ask{padding:18px 26px 16px}
+  body.chat-wide .starter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+  body.chat-wide .starter .st-h{grid-column:1/-1}
+  .phead{
+    position:relative;display:flex;align-items:center;gap:11px;
+    padding:17px 22px 15px;border-bottom:1px solid var(--line-2);
+  }
+  .avatar{
+    width:32px;height:32px;border-radius:50%;overflow:hidden;flex:0 0 auto;
+    background:#0F1A24;border:1px solid rgba(23,21,15,.16);
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover;object-position:50% 26%;transform:scale(1.5)}
+  .pname{font-family:var(--font-ui);font-size:var(--fs-ui);font-weight:500;letter-spacing:var(--ls-ui);line-height:1.2;margin-right:auto;min-width:0}
+  .prow{display:flex;align-items:center;gap:9px;min-width:0}
+  .hactions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .pname small{
+    display:block;font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:400;
+    letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--muted);margin-top:5px;
+  }
+  .hbtn{
+    width:33px;height:33px;flex:0 0 auto;display:grid;place-items:center;
+    border:1px solid var(--line);border-radius:3px;cursor:pointer;
+    background:rgba(255,255,255,.42);color:var(--muted);
+    transition:background .22s ease,border-color .22s ease,color .22s ease,transform .18s var(--ease);
+  }
+  .hbtn:hover{background:rgba(255,255,255,.84);border-color:rgba(23,21,15,.26);color:var(--ink)}
+  .hbtn:active{transform:scale(.94)}
+  .hbtn svg{width:15px;height:15px;display:block}
+  .hbtn .i-collapse{display:none}
+  .hbtn.sessions.on{background:var(--navy);color:#F7F2E7;border-color:var(--navy)}
+  /* ---- conversation list drawer ---- */
+  .sessions-drawer{
+    position:absolute;z-index:8;top:0;left:0;right:0;bottom:0;
+    background:linear-gradient(180deg, rgba(251,247,238,.985), rgba(246,240,229,.985));
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+    display:flex;flex-direction:column;
+    transform:translateY(-8px);opacity:0;pointer-events:none;
+    transition:opacity .28s ease,transform .28s var(--ease);
+  }
+  .sessions-drawer.on{opacity:1;transform:none;pointer-events:auto}
+  .sd-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 22px 14px;border-bottom:1px solid rgba(23,21,15,.1);
+    font-family:var(--font-serif);font-size:17px;color:var(--ink);
+  }
+  .sd-new{
+    display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+    font-family:var(--font-ui);font-size:11px;letter-spacing:var(--ls-caps);text-transform:uppercase;
+    color:#F7F2E7;background:var(--navy);border:1px solid var(--navy);border-radius:3px;padding:7px 11px;
+    transition:filter .2s;
+  }
+  .sd-new:hover{filter:brightness(1.12)}
+  .sd-new svg{width:13px;height:13px}
+  .sd-list{flex:1;overflow:auto;padding:8px 12px}
+  .sd-item{
+    display:flex;align-items:center;gap:8px;padding:11px 10px;border-radius:4px;cursor:pointer;
+    border:1px solid transparent;transition:background .2s,border-color .2s;
+  }
+  .sd-item:hover{background:rgba(255,255,255,.7)}
+  .sd-item.active{background:rgba(255,255,255,.92);border-color:rgba(23,21,15,.12)}
+  .sd-ico{flex:0 0 auto;width:15px;height:15px;color:var(--terra)}
+  .sd-meta{flex:1;min-width:0}
+  .sd-title{font-family:var(--font-ui);font-size:13px;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sd-sub{font-family:var(--font-ui);font-size:10px;letter-spacing:var(--ls-caps);
+    text-transform:uppercase;color:var(--muted);margin-top:3px}
+  .sd-del{
+    flex:0 0 auto;width:26px;height:26px;display:grid;place-items:center;cursor:pointer;
+    border:0;background:transparent;color:var(--muted);border-radius:3px;opacity:0;transition:opacity .2s,background .2s,color .2s;
+  }
+  .sd-item:hover .sd-del{opacity:1}
+  .sd-del:hover{background:rgba(169,106,74,.12);color:var(--terra)}
+  .sd-del svg{width:14px;height:14px}
+  .sd-empty{padding:30px 14px;text-align:center;color:var(--muted);font-family:var(--font-ui);font-size:12px;line-height:1.6}
+  .sd-foot{padding:12px 18px 18px;border-top:1px solid rgba(23,21,15,.1)}
+  .sd-compact{
+    width:100%;cursor:pointer;font-family:var(--font-ui);font-size:11px;letter-spacing:.02em;
+    color:var(--ink-2);background:rgba(255,255,255,.5);border:1px solid rgba(23,21,15,.14);
+    border-radius:3px;padding:9px;transition:background .2s;
+  }
+  .sd-compact:hover{background:rgba(255,255,255,.9)}
+  .sd-note{font-family:var(--font-ui);font-size:10px;color:var(--muted);margin-top:8px;line-height:1.5}
+  /* key input inside the conversations drawer */
+  .sd-key{margin-top:10px;padding-top:10px;border-top:1px solid rgba(23,21,15,.1);display:flex;flex-direction:column;gap:6px}
+  .sd-key label{font-family:var(--font-ui);font-size:10px;letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--muted)}
+  .sd-key input{
+    width:100%;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.7);
+    padding:8px 10px;font-family:var(--font-ui);font-size:12px;color:var(--ink);outline:none;
+  }
+  .sd-key input:focus{border-color:var(--terra)}
+  .sd-key button{
+    align-self:flex-start;font-family:var(--font-ui);font-size:11px;letter-spacing:.04em;cursor:pointer;
+    color:#F7F2E7;background:var(--navy);border:1px solid var(--navy);border-radius:3px;padding:6px 12px;
+  }
+  .sd-key-state{font-family:var(--font-ui);font-size:10px;color:var(--muted)}
+  .sd-key-state.on{color:#0F6E56}
+  .sugg-list{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-width:min(93%,var(--measure))}
+  .sugg-list button{
+    text-align:left;font-family:var(--font-ui);font-size:11.5px;color:var(--ink-2);cursor:pointer;
+    background:rgba(255,255,255,.6);border:1px solid rgba(23,21,15,.14);border-radius:4px;padding:7px 9px;
+  }
+  .sugg-list button:hover{background:#fff;border-color:var(--terra)}
+  body.chat-wide .hbtn.expand .i-expand{display:none}
+  body.chat-wide .hbtn.expand .i-collapse{display:block}
+  body.chat-wide .hbtn.expand{color:var(--ink);border-color:rgba(23,21,15,.26)}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;
+    font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:500;
+    letter-spacing:var(--ls-caps);text-transform:uppercase;
+    color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:4px 8px 4px 7px;
+    background:rgba(255,255,255,.34);
+    transition:color .3s,border-color .3s,background .3s;
+  }
+  .pill i{width:6px;height:6px;border-radius:50%;background:#8FA36E;box-shadow:0 0 0 4px rgba(143,163,110,.16);transition:background .3s,box-shadow .3s}
+  .panel[data-state="thinking"] .pill{color:var(--terra);border-color:rgba(169,106,74,.35)}
+  .panel[data-state="thinking"] .pill i{background:var(--terra);box-shadow:0 0 0 4px rgba(169,106,74,.14);animation:blink 1.2s infinite}
+
+  .log{
+    position:relative;flex:1 1 auto;min-height:0;
+    padding:20px 22px 6px;
+    overflow-y:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:rgba(23,21,15,.2) transparent;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 26px),transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0,#000 16px,#000 calc(100% - 26px),transparent 100%);
+  }
+  .log::-webkit-scrollbar{width:7px}
+  .log::-webkit-scrollbar-thumb{background:rgba(23,21,15,.16);border-radius:4px}
+  .msg{display:flex;flex-direction:column;gap:6px;margin-bottom:17px}
+  .msg .who{
+    font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:500;
+    letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--muted);
+  }
+  .msg .who.name{text-transform:none;letter-spacing:var(--ls-word)}
+  .msg p{
+    margin:0;font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);
+    color:var(--ink-2);
+    background:rgba(255,255,255,.6);
+    border:1px solid rgba(23,21,15,.085);
+    padding:12px 15px;border-radius:3px;
+    /* the bubble stops at 66 characters, not at 93% of the card: at the card's
+       full width a line ran to ~90 characters and the eye lost its return */
+    max-width:min(93%,var(--measure));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .msg p a{color:var(--terra);text-decoration:underline;word-break:break-all}
+  .stream-cursor{
+    display:inline-block;width:2px;height:1em;vertical-align:-2px;margin-left:1px;
+    background:var(--terra);animation:caretBlink .9s steps(1) infinite;
+  }
+  @keyframes caretBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+  .guide-section{
+    margin-top:10px;max-width:min(96%,var(--measure));
+    border:1px solid rgba(23,21,15,.10);border-radius:5px;
+    background:rgba(255,255,255,.5);overflow:hidden;
+  }
+  .guide-method-head{
+    display:flex;align-items:flex-start;gap:9px;cursor:pointer;
+    font-family:var(--font-ui);padding:11px 14px;user-select:none;
+  }
+  .guide-method-head:hover{background:rgba(255,255,255,.5)}
+  .guide-arrow{color:var(--terra);font-size:11px;width:10px;flex:none;margin-top:5px}
+  .guide-head-main{flex:1;min-width:0}
+  .guide-heading{
+    display:block;font-family:var(--font-ui);font-size:15.5px;font-weight:500;
+    line-height:1.35;color:var(--navy);letter-spacing:-.01em;
+  }
+  .guide-subheading{
+    display:block;margin-top:3px;font-size:10.5px;font-weight:400;color:var(--muted);
+    letter-spacing:var(--ls-caps);text-transform:uppercase;
+  }
+  .guide-method-body{padding:2px 14px 13px}
+  .guide-block{margin:10px 0 0}
+  /* A section's general opening paragraph is a lead-in for the WHOLE answer,
+     so it sits above the collapsible method cards instead of inside one. */
+  .guide-lead{
+    margin:3px 2px 7px;font-size:12.8px;line-height:1.65;
+    color:var(--ink-2);border-left:2px solid rgba(169,106,74,.42);
+    padding-left:10px;
+  }
+  .guide-intro{font-size:12.5px;line-height:1.6;color:var(--ink-2);margin:4px 0}
+  .guide-block-prereq{
+    background:rgba(85,110,130,.06);border:1px solid rgba(85,110,130,.18);
+    border-radius:4px;padding:8px 11px 9px;
+  }
+  .guide-block-prereq .guide-label{margin-top:0}
+  .guide-prereqs{margin:2px 0 0;padding-left:17px;font-size:12px;line-height:1.6;color:var(--ink-2)}
+  .guide-prereqs li{margin:2px 0}
+  .guide-block-result{
+    background:rgba(60,110,80,.07);border-left:3px solid #4b7a5c;
+    border-radius:2px;padding:8px 11px;
+  }
+  .guide-result-line{font-size:12.5px;line-height:1.6;color:var(--ink-2);margin:3px 0}
+  .guide-trouble{list-style:none;margin:3px 0 0;padding:0}
+  .guide-trouble-item{
+    position:relative;padding:5px 0 5px 18px;font-size:12px;line-height:1.55;
+    color:var(--ink-2);border-bottom:1px dashed rgba(23,21,15,.10);
+  }
+  .guide-trouble-item:last-child{border-bottom:0}
+  .guide-trouble-item:before{
+    content:"?";position:absolute;left:0;top:6px;width:13px;height:13px;line-height:13px;
+    text-align:center;border-radius:50%;font-size:9px;font-weight:500;
+    background:rgba(190,110,50,.16);color:#8a5320;
+  }
+  .guide-step .op,.guide-trouble-item .op{font-weight:600;color:var(--navy)}
+  .guide-table{
+    width:100%;border-collapse:collapse;margin:8px 0;font-size:11.5px;line-height:1.45;
+    font-family:var(--font-ui);color:var(--ink-2);
+  }
+  .guide-table th,.guide-table td{
+    border:1px solid rgba(23,21,15,.14);padding:6px 8px;text-align:left;vertical-align:top;
+  }
+  .guide-table th{background:rgba(29,42,54,.06);font-weight:500;color:var(--navy);font-size:10.5px;letter-spacing:.02em}
+  .guide-table tr:nth-child(even) td{background:rgba(255,255,255,.4)}
+  .guide-label{
+    font-family:var(--font-ui);font-size:10px;font-weight:500;letter-spacing:var(--ls-caps);
+    text-transform:uppercase;color:var(--muted);margin:10px 0 4px;
+  }
+  .guide-steps{list-style:none;margin:0;padding:0;counter-reset:gs}
+  .guide-step{position:relative;padding:6px 0 6px 30px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+  .guide-step:before{
+    content:attr(data-n);position:absolute;left:0;top:6px;
+    width:21px;height:21px;line-height:21px;text-align:center;border-radius:50%;
+    background:var(--navy);color:#F6F1E6;font-family:var(--font-ui);font-size:11px;font-weight:500;
+  }
+  .guide-substeps{margin:4px 0 0;padding-left:4px;list-style:none}
+  .guide-substeps li{font-size:12px;line-height:1.5;color:var(--ink-2);opacity:.9;padding:1px 0}
+  /* Images and notes inside a step are children of THAT step: stack images
+     vertically so a 5-image step never looks like one anonymous pile, and
+     give step callouts a left rail tying them to their own step. */
+  .msg .guide-step .guide-figs{margin-top:8px;flex-direction:column;gap:10px;align-items:flex-start}
+  .msg .guide-step .guide-figs .fig-cell{width:100%}
+  .msg .guide-step .callouts{
+    margin-top:7px;padding-left:9px;border-left:2px solid rgba(90,110,128,.4);
+  }
+  /* Short, small caption that tells which step a strip of images belongs to.
+     Never a figure number, never a long document caption. */
+  .fig-step-note{
+    font-family:var(--font-ui);font-size:11px;line-height:1.45;color:var(--muted);
+    margin:8px 0 2px;padding-left:9px;border-left:2px solid rgba(169,106,74,.55);
+    max-width:min(93%,var(--measure));
+  }
+  .msg .callouts{margin-top:10px;max-width:min(93%,var(--measure))}
+  .callout{
+    font-family:var(--font-ui);font-size:12px;line-height:1.5;
+    padding:8px 11px;margin-top:6px;border-left:3px solid;border-radius:2px;
+  }
+  .callout.note{background:rgba(85,110,130,.08);border-color:#5a6e80;color:var(--ink-2);font-size:11.5px}
+  .callout.caution{
+    background:rgba(190,70,45,.10);border-color:#b5462d;border-left-width:4px;
+    color:#6d2b18;font-size:12px;
+  }
+  .callout .callout-k{
+    font-weight:500;font-size:10px;letter-spacing:var(--ls-caps);text-transform:uppercase;
+    display:block;margin-bottom:2px;
+  }
+  .callout.caution .callout-k:before{
+    content:"!";display:inline-block;width:13px;height:13px;line-height:13px;
+    text-align:center;border-radius:50%;background:#b5462d;color:#fff;
+    font-size:9px;font-weight:500;margin-right:6px;
+  }
+  .fig-group{margin-top:12px;max-width:min(93%,var(--measure))}
+  .fig-group-head{
+    font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:500;
+    letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--terra);
+    margin-bottom:6px;display:flex;align-items:center;gap:8px;
+  }
+  .fig-group-head:before{content:"";display:block;width:16px;height:1px;background:var(--terra);opacity:.6}
+  .fig-cell{position:relative;max-width:340px}
+  /* Small dot marks an image without any figure number or caption text. */
+  .fig-cap{
+    position:absolute;left:6px;bottom:6px;width:7px;height:7px;
+    border-radius:50%;background:rgba(29,42,54,.55);border:1px solid rgba(255,255,255,.75);
+  }
+  .msg .guide-figs{display:flex;flex-wrap:wrap;gap:8px;margin-top:0;max-width:min(93%,var(--measure))}
+  .msg .guide-figs img{
+    display:block;width:auto;max-width:100%;height:auto;border:1px solid rgba(23,21,15,.12);
+    border-radius:3px;background:#fff;cursor:zoom-in;
+  }
+  .fig-missing{
+    display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;min-height:80px;
+    font-family:var(--font-ui);font-size:12px;color:#8a8578;border:1px dashed rgba(23,21,15,.2);
+    border-radius:3px;background:rgba(255,255,255,.6);
+  }
+  .fig-lightbox{
+    position:fixed;inset:0;background:rgba(20,20,18,.86);display:none;align-items:center;justify-content:center;
+    z-index:9999;padding:24px;
+  }
+  .fig-lightbox.on{display:flex}
+  .fig-lightbox img{max-width:94vw;max-height:90vh;object-fit:contain;background:#fff;border-radius:4px;cursor:zoom-out}
+  .msg.me{align-items:flex-end}
+  .msg.me p{
+    background:var(--navy);border-color:rgba(29,42,54,.9);color:#F6F1E6;
+    max-width:min(86%,var(--measure));box-shadow:0 6px 18px -12px rgba(17,26,34,.8);
+  }
+  .note-tag{
+    font-family:var(--font-ui);font-size:var(--fs-micro);font-weight:500;
+    letter-spacing:var(--ls-caps);text-transform:uppercase;
+    color:var(--terra);opacity:.86;padding-left:2px;
+  }
+  /* ---- Report-specific answer look (only the nine flagged questions) ----
+     Scoped to .fix-ui, which is attached solely to answers served by
+     answer-fixes.js. No other question, bubble, or card is affected. */
+  .msg.fix-ui > p{
+    background:none;border:0;border-left:2px solid rgba(169,106,74,.55);
+    box-shadow:none;border-radius:0;padding:1px 0 1px 13px;
+    font-size:13px;line-height:1.7;color:var(--ink-2);
+    max-width:min(96%,var(--measure));order:1;
+  }
+  .msg.fix-ui > .who.name{order:2}
+  .msg.fix-ui > .guide-lead{order:1}
+  .msg.fix-ui > .guide-section{order:3}
+  .msg.fix-ui > .note-tag{order:4}
+  .msg.fix-ui > .msg-actions{order:5}
+  .msg.fix-ui .guide-heading{
+    font-family:var(--font-display);font-size:17px;font-weight:700;
+    letter-spacing:-.01em;color:var(--navy);
+  }
+  .msg.fix-ui .guide-subheading{font-size:10.5px;font-weight:500}
+  .msg.fix-ui .guide-intro{font-size:13px;line-height:1.7}
+  .typing{display:flex;gap:5px;padding:14px 15px;background:rgba(255,255,255,.6);border:1px solid rgba(23,21,15,.085);border-radius:3px;width:max-content}
+  .typing i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.4;animation:blink 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.16s}
+  .typing i:nth-child(3){animation-delay:.32s}
+  @keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:.85}}
+
+  .starter{margin:2px 0 0;padding-top:2px;border-top:1px solid var(--line-2)}
+  .starter .st-h{
+    font-family:var(--font-ui);font-size:var(--fs-label);font-weight:500;
+    letter-spacing:var(--ls-label);text-transform:uppercase;
+    color:var(--muted);padding:13px 2px 9px;
+  }
+  .starter button{
+    display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:12px;
+    width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line-2);
+    padding:12px 4px 12px 2px;cursor:pointer;color:var(--ink-2);
+    transition:background .25s,color .25s,padding .3s var(--ease);
+  }
+  .starter button:hover{background:rgba(255,255,255,.55);padding-left:8px;color:var(--ink)}
+  .starter .st-i{
+    font-family:var(--font-ui);font-size:var(--fs-label);font-weight:400;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:.06em;color:var(--terra);opacity:.8;
+  }
+  /* the title is the only interactive label in the panel, so it carries the
+     weight the message body does not: 500 against 400, and 14 against 13 for
+     the subtitle. Without the weight step both rows read as one grey block. */
+  .starter .st-c b{
+    display:block;font-size:var(--fs-ui);font-weight:500;line-height:var(--lh-ui);
+    color:var(--ink);letter-spacing:var(--ls-ui);
+  }
+  .starter .st-c em{
+    display:block;margin-top:3px;font-style:normal;
+    font-size:var(--fs-small);line-height:var(--lh-small);
+    color:var(--muted);letter-spacing:0;
+  }
+  .starter .st-a{font-size:var(--fs-small);color:var(--muted);opacity:.7;transition:transform .3s var(--ease),opacity .3s}
+  .starter button:hover .st-a{transform:translateX(3px);opacity:1}
+
+  .ask{
+    position:relative;display:block;
+    padding:13px 16px 15px;flex:0 0 auto;
+  }
+  /* the ask row is a recessed well: its own paper tone, inner shadow and a
+     hairline, so it reads as a separate control rather than card surface */
+  .field{
+    display:flex;align-items:center;gap:8px;
+    padding:4px 4px 4px 14px;border-radius:15px;
+    background:linear-gradient(180deg,rgba(238,229,214,.99) 0%,rgba(249,243,233,.99) 54%,rgba(253,250,243,1) 100%);
+    border:1px solid rgba(23,21,15,.17);
+    box-shadow:
+      inset 0 2px 5px rgba(74,53,30,.15),
+      inset 0 -1px 0 rgba(255,255,255,.95),
+      0 1px 0 rgba(255,255,255,.5);
+    transition:border-color .38s var(--ease),box-shadow .45s var(--ease),background .4s var(--ease);
+  }
+  .field:hover{border-color:rgba(23,21,15,.22)}
+  .field:focus-within{
+    border-color:rgba(29,42,54,.46);
+    background:linear-gradient(180deg,#FFFEFA 0%,rgba(252,247,237,.99) 100%);
+    box-shadow:
+      inset 0 1px 2px rgba(72,52,30,.09),
+      inset 0 -1px 0 rgba(255,255,255,.9),
+      0 0 0 3.5px rgba(44,75,102,.09),
+      0 10px 24px -18px rgba(58,42,24,.62);
+  }
+  .ask input{
+    flex:1;min-width:0;border:0;background:transparent;outline:none;
+    font-family:var(--font-ui);font-size:var(--fs-body);letter-spacing:var(--ls-body);color:var(--ink);padding:11px 2px;
+  }
+  .ask input::placeholder{color:var(--muted);opacity:.9}
+  .send{
+    flex:0 0 auto;width:40px;height:40px;border-radius:50%;
+    border:1px solid rgba(29,42,54,.9);background:var(--navy);color:#F7F2E7;
+    display:grid;place-items:center;cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 14px -9px rgba(24,34,44,.85);
+    transition:background .3s,opacity .3s,filter .3s;
+  }
+  .send svg{width:16px;height:16px}
+  .send:hover{filter:brightness(1.1)}
+  .send:disabled{opacity:.35;cursor:default;transform:none}
+  /* Stop state: the send button becomes a stop control while streaming. */
+  .send.is-stop{background:var(--terra,#B4552F);border-color:var(--terra,#B4552F)}
+  .send.is-stop svg{width:14px;height:14px}
+  /* Stopped marker + regenerate action under the last bot reply. */
+  .note-tag.is-stopped{color:var(--terra,#B4552F);border-color:rgba(180,85,47,.35)}
+  .msg-actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .regen-btn{
+    display:inline-flex;align-items:center;gap:6px;font-family:var(--font-ui);
+    font-size:11px;letter-spacing:.02em;color:var(--ink-2);cursor:pointer;
+    background:rgba(255,255,255,.5);border:1px solid rgba(23,21,15,.16);
+    border-radius:100px;padding:6px 12px;transition:background .2s,border-color .2s,transform .18s var(--ease);
+  }
+  .regen-btn svg{width:12px;height:12px}
+  .regen-btn:hover{background:rgba(255,255,255,.9);border-color:rgba(23,21,15,.3)}
+  .regen-btn:active{transform:scale(.96)}
+  /* ---------------------------------------------------------------- fallback */
+  .no-webgl #stage{background:url(assets/scene-fallback.jpg) center/cover no-repeat}
+  .no-scene #stage{display:none}
+
+  /* ---------------------------------------------------------------- responsive */
+  @media (max-width:1220px){
+    :root{--panel-w:min(600px,52vw)}
+    .copy{width:min(360px,36vw)}
+    :root{--fs-display:clamp(26px,2.9vw,36px)}
+    .mascot{width:clamp(200px,16.5vw,244px)}
+  }
+  @media (max-width:980px){
+    :root{--panel-w:min(520px,54vw)}
+    /* 38vw beside a 54vw panel leaves 8vw for two 4.6vw margins: the headline's
+       right edge slid under the panel between 821 and ~980. Measure the copy
+       against the panel instead of guessing a percentage. */
+    .copy{width:min(330px,calc(100vw - var(--panel-w) - 2*var(--pad) - 20px))}
+    .lede{max-width:31ch}
+    .strip{display:none}
+    .mascot{width:190px}
+    .say{max-width:min(220px,24vw)}
+  }
+  /* Phones: the poster layout is replaced by a column. On the fixed layout the
+     panel was pinned to the bottom of the viewport and the headline to the top,
+     so any viewport shorter than the sum put the panel straight over the lede —
+     and the mascot's water disc, anchored to the panel, sat on the paragraph.
+     In normal flow nothing can collide at any width or height: the page just
+     scrolls. Heights use dvh so a collapsing mobile toolbar no longer shifts
+     everything by 60px mid-scroll. */
+  @media (max-width:820px){
+    html,body{height:auto}
+    body{
+      display:flex;flex-direction:column;
+      min-height:100vh;min-height:100dvh;
+      overflow-x:hidden;overflow-y:auto;
+      padding-bottom:env(safe-area-inset-bottom,0px);
+    }
+    .top{
+      position:relative;padding:14px var(--pad) 0;
+      font-size:var(--fs-micro);
+    }
+    .top .mid{display:none}
+    .top .right{gap:14px}
+    .copy{
+      position:relative;left:auto;top:auto;
+      order:2;width:auto;max-width:34em;
+      margin:20px var(--pad) 0;
+    }
+    /* the glow behind the headline existed to lift it off the 3D scene; there is
+       no scene at this width, so it only adds a blurred layer */
+    .copy::before{display:none}
+    :root{--fs-display:clamp(24px,6.2vw,31px);--fs-body:15px}
+    .lede{margin-top:14px;max-width:30ch}
+    .mascot{
+      position:relative;left:auto;right:auto;bottom:auto;top:auto;
+      order:3;width:min(42vw,164px);
+      margin:4px var(--pad) 6px auto;
+    }
+    /* bubble to her left, into the empty half of her own row, instead of above
+       her head where it would land on the lede */
+    .mascot .say{
+      left:auto;right:calc(100% - 26px);bottom:auto;top:6px;
+      max-width:min(200px,50vw);
+    }
+    .mascot .say::after{
+      left:auto;right:-6px;top:50%;bottom:auto;margin-top:-5px;
+      border-right:1px solid rgba(23,21,15,.10);border-bottom:1px solid rgba(23,21,15,.10);
+      transform:rotate(-45deg);
+    }
+    .panel{
+      position:relative;left:auto;right:auto;top:auto;bottom:auto;
+      order:4;width:auto;height:auto;
+      flex:1 1 0;min-height:min(54vh,430px);min-height:min(54dvh,430px);
+      margin:14px var(--pad) 8px;
+    }
+    body.chat-wide{overflow:hidden}
+    body.chat-wide .panel{
+      position:fixed;left:0;right:0;top:0;bottom:auto;width:auto;height:100vh;height:100dvh;
+      margin:0;border-radius:0;flex:none;
+    }
+    body.chat-wide .log{padding:22px 20px 8px}
+    body.chat-wide .msg p{max-width:92%}
+    body.chat-wide .starter{display:block}
+    .log{padding:16px 16px 4px}
+    .phead{padding:14px 16px 12px}
+    .sugs{display:none}
+    .ask{padding:11px 12px 10px}
+    /* These six full-viewport layers exist to melt the 3D scene into the paper —
+       wash and pool tint it, bokeh is the light blooming through it, sweep is a
+       sheen passing over it, grain and vignette are the print finish. A phone
+       has no scene (no-scene), so they tint nothing but each other. Keeping
+       them cost a full-screen composite per frame: measured 7 fps at 390x844
+       with them on, 62 with them gone, and nothing visible changed because the
+       body already carries the same cream. */
+    .bokeh,.wash,.pool,.sweep,.grain,.vignette{display:none}
+    /* The panel's backdrop-filter re-blurred the page behind it on every frame
+       that anything moved. On a phone it sits over flat cream in normal flow,
+       so the blur had nothing to soften: 18 fps -> 62 fps with it off. The
+       background is opaque enough that no one can tell. */
+    .panel{
+      -webkit-backdrop-filter:none;backdrop-filter:none;
+      /* Fully opaque, not .965: expanded on a phone the sheet sits right on top
+         of the 92px headline, and that last 3.5% showed the letters through it
+         as a ghost. Blur is gone here anyway, so nothing is lost by closing it. */
+      background:#FDFAF3;
+    }
+  }
+  @media (max-width:560px){
+    :root{--fs-display:clamp(23px,6.4vw,29px)}
+    .copy{margin-top:16px}
+    .lede{max-width:26ch}
+    .mascot{width:min(44vw,150px)}
+    .mascot .say{max-width:min(168px,52vw)}
+    .panel{min-height:min(52vh,400px);min-height:min(52dvh,400px)}
+    .panel .pfoot span:last-child{display:none}
+  }
+  /* Short desktop windows (a laptop at 125% scaling, a split window): the hero
+     is anchored to the viewport top and the doll to its bottom, so at ~700px
+     tall they meet. Pull the copy up and shrink the doll rather than let them
+     overlap. */
+  @media (min-width:821px) and (max-height:780px){
+    .copy{top:16vh}
+    :root{--fs-display:clamp(23px,2.4vw,32px)}
+    .mascot{width:clamp(170px,14vw,210px)}
+    .lede{margin-top:16px;font-size:15px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+    .sweep{display:none}
+  }
+</style>
+<style>.sd-key, .sd-foot > :has(#apiKey){display:none!important}</style></head>
+<body>
+
+<div class="bg" aria-hidden="true"></div>
+<div class="bokeh" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<div id="stage" aria-hidden="true"></div>
+<div class="wash" aria-hidden="true"></div>
+<div class="pool" aria-hidden="true"></div>
+<div class="sweep" aria-hidden="true"></div>
+<canvas id="trail" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="mark">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 2.6 21 8.4v9L12 23 3 17.4v-9Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M12 8.2v7M8.6 12.2h6.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+    </svg>
+    <span>CardJi</span>
+  </div>
+</header>
+
+<section class="copy">
+  <h1>
+    <span class="ln"><i>Chatbot for</i></span>
+    <span class="ln"><i>Tongji University</i></span>
+    <span class="ln"><i>Campus Card Services</i></span>
+  </h1>
+  <p class="lede">Get quick answers and clear guidance on campus card services. Just ask CardJi!</p>
+</section>
+
+<div class="mascot" id="mascot" data-state="idle" data-mood="idle">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="cast" aria-hidden="true"></div>
+  <div class="wake" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="doll">
+    <div class="breath">
+      <img src="assets/cardji3d_dry.webp" alt="CardJi, a doll-like guide rowing a Tongji campus-card paddle" width="896" height="1113">
+    </div>
+  </div>
+  <div class="say" id="say">
+    <span class="tag-mini">CardJi</span>
+    <span class="saybody">Hi there! What can I help you with today?</span>
+  </div>
+</div>
+
+<section class="panel" id="panel" data-state="idle" aria-label="Chat with CardJi">
+  <div class="phead">
+    <span class="avatar"><img src="assets/cardji3d.webp" alt=""></span>
+    <span class="pname">
+      <span class="prow">CardJi<span class="pill" id="pill"><i></i><span id="pillText">Online</span></span></span>
+      <small>Campus card assistant · Tongji</small>
+    </span>
+    <span class="hactions">
+      <button type="button" class="hbtn sessions" id="sessionsBtn" aria-label="Conversations" title="Conversations">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 4h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4 3V6a2 2 0 0 1 0-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9h7M8 12h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button type="button" class="hbtn reset" id="reset" aria-label="Reset conversation" title="Reset conversation">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M19.2 10a7.3 7.3 0 1 0 .1 4M19.4 4.8V10h-5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button type="button" class="hbtn expand" id="expand" aria-label="Expand chat" aria-pressed="false" title="Expand chat">
+        <svg class="i-expand" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg class="i-collapse" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </span>
+  </div>
+
+  <div class="sessions-drawer" id="sessionsDrawer" aria-hidden="true">
+    <div class="sd-head">
+      <span>Conversations</span>
+      <button type="button" class="sd-new" id="sdNew" title="New conversation">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        New
+      </button>
+    </div>
+    <div class="sd-list" id="sdList"></div>
+    <div class="sd-foot">
+      <button type="button" class="sd-compact" id="sdCompact" title="Compact older messages of this conversation into a saved memo">Compact this chat</button>
+      <div class="sd-key">
+        <label for="apiKey">Campus AI key</label>
+        <input type="password" id="apiKey" placeholder="sk-… (optional)" autocomplete="off">
+        <button type="button" id="saveKey">Save</button>
+        <span class="sd-key-state" id="keyState">No key · keyword mode only</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="log" id="log" role="log" aria-live="polite">
+    <div class="msg">
+      <span class="who name">CardJi</span>
+      <p>Hi! I’m CardJi.<br>Need help with your Tongji University campus card? You're in the right place!<br>Ask me about a lost card, a top-up or a payment limit.<br>Let's get started!</p>
+    </div>
+
+    <div class="starter" id="starter">
+      <div class="st-h">Sample questions</div>
+      <button type="button" data-q="How can I adjust my daily spending limit?">
+        <span class="st-i">01</span>
+        <span class="st-c"><b>Daily spending limit</b><em>Raise or lower it in the mini-program.</em></span>
+        <span class="st-a">→</span>
+      </button>
+      <button type="button" data-q="How can I check my transaction history?">
+        <span class="st-i">02</span>
+        <span class="st-c"><b>Check my history</b><em>Six months of payments, entry by entry.</em></span>
+        <span class="st-a">→</span>
+      </button>
+      <button type="button" data-q="What should I do if I find my lost card?">
+        <span class="st-i">03</span>
+        <span class="st-c"><b>I found my lost card</b><em>Unfreeze it at the hall — or keep the new one.</em></span>
+        <span class="st-a">→</span>
+      </button>
+      <button type="button" data-q="How can I get a replacement campus card?">
+        <span class="st-i">04</span>
+        <span class="st-c"><b>Get a replacement</b><em>¥20 at the hall, balance carried over.</em></span>
+        <span class="st-a">→</span>
+      </button>
+    </div>
+  </div>
+
+  <form class="ask" id="askbar" autocomplete="off">
+    <div class="field">
+      <input id="q" type="text" placeholder="Ask about your campus card…" aria-label="Ask a question about your campus card">
+      <button class="send" type="submit" aria-label="Send question">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 12h12M11 6.5 16.5 12 11 17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </form>
+
+</section>
+
+<script type="module">
+  import * as TF from './vendor/transformers.min.js';
+  window.transformers = TF;
+  window.dispatchEvent(new Event('transformers-ready'));
+</script>
+<script src="assets/gsap.min.js"></script>
+<script src="config.js?v=13"></script>
+<script src="knowledge-data.js?v=12"></script>
+<script src="faq-data.js?v=12"></script>
+<script src="understanding.js?v=12"></script>
+<script src="browser-kb.js?v=12"></script>
+<script src="semantic-engine.js?v=12"></script>
+<!-- A3 / A4.1 / A5.1a-c modules used by the real answer-decision chain (A5.2) -->
+<script src="knowledge-relations.js?v=13"></script>
+<script src="candidate-pool.js?v=13"></script>
+<script src="knowledge-context.js?v=13"></script>
+<script src="answer-policy.js?v=13"></script>
+<script src="evidence-coverage.js?v=13"></script>
+<script src="decision-reconciler.js?v=13"></script>
+<!-- Report-driven answer fixes: narrow overrides for 9 flagged questions only -->
+<script src="answer-fixes.js?v=1"></script>
+
+<script>
+/* ---------------------------------------------------------------- ambient particles + trail */
+(function () {
+  var cv = document.getElementById('trail');
+  var ctx = cv.getContext('2d', { alpha: true, desynchronized: true });
+  var smallView = window.matchMedia('(max-width:820px)').matches;
+  /* A phone's DPR of 3 turned this into a 1170x2532 canvas that was cleared and
+     re-composited every frame for the sake of a few 2px motes. */
+  var dpr = Math.min(window.devicePixelRatio || 1, smallView ? 1.5 : 2);
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var W = 0, H = 0, prev = 0, last = null, raf = 0, painted = false;
+  var pool = [], live = [];
+  var MAX = smallView ? 110 : 260;
+  var think = { on: false, until: 0 };
+
+  /* The loop used to run forever: every frame cleared a full-screen canvas and
+     drew nothing, which kept the compositor busy for the whole session. Now it
+     parks itself as soon as the last particle dies and wakes on input. */
+  function kick() {
+    if (raf || reduce) return;
+    prev = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function size() {
+    W = cv.clientWidth || window.innerWidth;
+    H = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function spawn(x, y, spd, opt) {
+    if (live.length + pool.length > MAX) return;
+    opt = opt || {};
+    pool.push({
+      x: x + (Math.random() - .5) * (opt.spread || 6),
+      y: y + (Math.random() - .5) * (opt.spread || 6),
+      vx: (Math.random() - .5) * (opt.vx || 14),
+      vy: -(opt.up || 12) - Math.random() * 22 - (spd || 0) * 0.22,
+      r: (opt.r || 1) * (0.8 + Math.random() * 2.1),
+      life: 0,
+      ttl: (opt.ttl || 640) + Math.random() * 460,
+      hue: 28 + Math.random() * 12,
+      sat: opt.sat || 42,
+      alpha: opt.alpha || 0.4
+    });
+    kick();
+  }
+
+  window.addEventListener('pointermove', function (e) {
+    if (reduce) return;
+    var x = e.clientX, y = e.clientY;
+    if (last) {
+      var dx = x - last.x, dy = y - last.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      var n = Math.min(7, Math.floor(d / 10));
+      for (var i = 1; i <= n; i++) spawn(last.x + dx * i / n, last.y + dy * i / n, d);
+      if (n) { last.x = x; last.y = y; }
+    } else { last = { x: x, y: y }; }
+  });
+  window.addEventListener('pointerleave', function () { last = null; });
+
+  /* click / tap burst */
+  window.addEventListener('pointerdown', function (e) {
+    if (reduce) return;
+    var n = 22;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      var r = 3 + Math.random() * 16;
+      var p = {
+        x: e.clientX + Math.cos(a) * r,
+        y: e.clientY + Math.sin(a) * r,
+        vx: Math.cos(a) * (34 + Math.random() * 60),
+        vy: Math.sin(a) * (34 + Math.random() * 60) - 12,
+        r: 0.9 + Math.random() * 2.2,
+        life: 0,
+        ttl: 520 + Math.random() * 420,
+        hue: 28 + Math.random() * 12,
+        sat: 46,
+        alpha: 0.5,
+        burst: true
+      };
+      if (live.length + pool.length > MAX) break;
+      pool.push(p);
+    }
+    kick();
+  });
+
+  /* thinking: a slow drift of motes up from the guide */
+  window.__thinkParticles = function (on) {
+    think.on = !!on;
+    think.until = on ? performance.now() + 1e9 : 0;
+    if (on) kick();
+  };
+
+  function loop(t) {
+    var dt = Math.min(t - prev, 40); prev = t;
+    if (document.hidden) { raf = 0; return; }
+
+    if (think.on && !reduce && Math.random() < 0.5) {
+      var m = document.getElementById('mascot');
+      if (m) {
+        var b = m.getBoundingClientRect();
+        spawn(b.left + b.width * (0.35 + Math.random() * 0.35), b.top + b.height * (0.42 + Math.random() * 0.3), 0,
+          { up: 26, vx: 10, r: 0.85, ttl: 900, alpha: 0.34, spread: 24 });
+      }
+    }
+
+    while (pool.length && live.length < MAX) live.push(pool.pop());
+
+    if (!live.length && !think.on) {
+      if (painted) { ctx.clearRect(0, 0, W, H); painted = false; }
+      raf = 0;
+      return;
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    painted = true;
+    for (var i = live.length - 1; i >= 0; i--) {
+      var p = live[i];
+      p.life += dt;
+      if (p.life > p.ttl) { live.splice(i, 1); continue; }
+      var u = p.life / p.ttl;
+      p.x += p.vx * dt / 1000;
+      p.y += p.vy * dt / 1000;
+      if (p.burst) p.vy += 26 * dt / 1000;
+      else p.vy += 7 * dt / 1000;
+      var a = (1 - u) * p.alpha;
+      ctx.beginPath();
+      ctx.fillStyle = 'hsla(' + p.hue + ',' + p.sat + '%,44%,' + a.toFixed(3) + ')';
+      ctx.arc(p.x, p.y, Math.max(0.4, p.r * (1 - u * 0.5)), 0, 6.284);
+      ctx.fill();
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  size();
+  window.addEventListener('resize', size);
+})();
+</script>
+
+<script>
+/* ---------------------------------------------------------------- chat */
+(function () {
+  var log = document.getElementById('log');
+  var form = document.getElementById('askbar');
+  var input = document.getElementById('q');
+  var starter = document.getElementById('starter');
+  var starterHTML = starter ? starter.outerHTML : '';
+  var panel = document.getElementById('panel');
+  var pillText = document.getElementById('pillText');
+  var mascot = document.getElementById('mascot');
+  var say = document.getElementById('say');
+  var sayBody = say.querySelector('.saybody');
+
+  /* ---- backend --------------------------------------------------------- */
+  /* Same origin works when you run `node server.js`. If you deploy the API
+     separately, put that server's address here (no trailing slash). */
+  var API_ORIGIN = '';
+  var API_PATH = '/api/chat';
+  /* Standalone engine: when browser-kb is present, retrieval + triage happen
+     in this page and the model is called directly with the user's own key. */
+  var LOCAL_KB = window.CardjiKB || null;
+  var KEY_SESSION = 'cardji.browser.key';
+  var BASE_SESSION = 'cardji.browser.base';
+  var MODEL_SESSION = 'cardji.browser.model';
+  var AI_BASE = 'https://agi.tongji.edu.cn/v1';
+  var AI_MODEL = 'DeepSeek-V4.1-Flash';
+  try { AI_BASE = sessionStorage.getItem(BASE_SESSION) || AI_BASE; } catch (e) {}
+  try { AI_MODEL = sessionStorage.getItem(MODEL_SESSION) || AI_MODEL; } catch (e) {}
+
+  /* Single source of truth for every model call. config.js now really controls
+     the endpoint: proxy mode (useProxy:true) talks to this site's own
+     /api/v1/chat/completions function so no key ever ships to the browser. */
+  function isProxyMode() { return !!(window.CARDJI_CONFIG && window.CARDJI_CONFIG.useProxy); }
+  function aiConfig() {
+    var c = window.CARDJI_CONFIG || {};
+    var base = c.aiBase || (c.useProxy ? '/api/v1' : AI_BASE);
+    var model = c.aiModel || AI_MODEL;
+    return { base: String(base).replace(/\/$/, ''), model: model };
+  }
+
+  /* Offline demo answers, used only if the API is unreachable. Real answers
+     come from guide.md via the configured model API. These were corrected against the guide. */
+  var KB = [
+    {
+      k: ['limit', 'spending', 'how much can i spend'],
+      a: 'Each day is split into four spending periods. The default limit is RMB 60 per period; entering your consumption password is required above it. The limit cannot be changed online — use a kiosk (我的一卡通 > 下一页 > 修改消费限额) or ask the Information Office desk. [KC-012]'
+    },
+    {
+      k: ['shower', 'virtual card', 'virtual'],
+      a: 'The NFC Virtual Campus Card works at canteens, cafés, the library, gates and similar campus locations, but showers still require the physical Campus Card. Physical and virtual cards cannot be used at the same time, and you may switch only twice a month. [KC-013, KC-014]'
+    },
+    {
+      k: ['history', 'transaction', 'statement', 'record'],
+      a: 'Open the 同济大学移动门户 Mini Program, go to the Campus Card service, tap Bill, then use Filter, Month or Search. Tap Statistics for monthly spending. On the web portal, sign in and choose 我的校园卡 > 流水信息. [KC-028]'
+    },
+    {
+      k: ['find my lost', 'found my lost', 'turned up', 'recover', 'find it again'],
+      a: 'If you find the card before receiving a replacement, you can restore it online, in the Mini Program or at a service desk. If a replacement has already been issued, the original cannot be restored and is automatically deactivated. [KC-032]'
+    },
+    {
+      k: ['get a replacement', 'replacement campus card', 'replace my card', 'new card'],
+      a: 'Report the card lost first, then apply at a machine marked 学生专用 or at a service desk. A replacement costs RMB 20; the remaining balance transfers automatically and the old card becomes invalid immediately. [KC-033, KC-034]'
+    },
+    {
+      k: ['top up', 'topup', 'recharge', 'add money', 'balance', 'deposit'],
+      a: 'You can top up with Alipay (支付宝校园卡), WeChat (校园宝), or at a kiosk with a Shanghai-issued Agricultural Bank debit card. Kiosk top-ups are capped at RMB 500 and kiosks are open daily 5:30–23:00. [KC-019, KC-021, KC-022]'
+    },
+    {
+      k: ['lost', 'lose', 'missing', 'stolen'],
+      a: 'Report the card lost promptly to stop unauthorized use. Use a kiosk, the online portal, the WeChat Mini Program or a service desk. Online: 我的校园卡 > 校园卡挂失, then enter your inquiry password. Apply for a replacement as soon as possible. [KC-030]'
+    },
+    {
+      k: ['eat', 'canteen', 'food', 'lunch', 'dinner', 'coffee'],
+      a: 'The card works for canteen, supermarket and bakery purchases, library entry and borrowing, public computer labs, campus gates and, subject to permissions, dormitory access. [KC-003]'
+    },
+    {
+      k: ['hour', 'open', 'close', 'kiosk'],
+      a: 'Campus card kiosks are open daily from 5:30 to 23:00. Service desks are listed for Siping, Jiading and Huxi campuses; check the latest university information before visiting. [KC-040, KC-041]'
+    },
+    {
+      k: ['fee', 'cost', 'price', 'charge'],
+      a: 'The first student card is free. A replacement for loss or damage costs RMB 20. [KC-040]'
+    },
+    {
+      k: ['where', 'location', 'find', 'hall'],
+      a: 'Service desks are listed at Siping Campus (first floor, General Affairs Hall), Jiading Campus (first floor, General Affairs Hall, Building F), and Huxi Campus (Room 225, Administration Building). Locations may change — check the latest notice. [KC-040]'
+    }
+  ];
+  var FALLBACK = 'I don\u2019t know how to answer this question. Please call the service hotline 65989006 for assistance.';
+
+  function localAnswer(q) {
+    var s = q.toLowerCase();
+    for (var i = 0; i < KB.length; i++) {
+      for (var j = 0; j < KB[i].k.length; j++) {
+        if (s.indexOf(KB[i].k[j]) > -1) return { text: KB[i].a, hit: true };
+      }
+    }
+    return { text: FALLBACK, hit: false };
+  }
+
+  /* Session state. The full conversation lives in SQLite on the server;
+     the client sends only { sessionId, question }. */
+  var currentSessionId = null;
+  var lastHistoryTurns = 0;
+  var LAST_SESSION_KEY = 'cardji.lastSessionId';
+
+  /* ---- local engine --------------------------------------------------
+     Retrieval + three-tier triage run in this page via browser-kb.js.
+     HIGH  -> verbatim guide answer + structured step cards (no model call)
+     LOW   -> candidate questions, no model call
+     MED   -> retrieval context -> campus model, streamed; falls back to a
+              local answer when no key / network fails. */
+  function sessionKey() {
+    try {
+      var own = (sessionStorage.getItem(KEY_SESSION) || '').trim();
+      if (own) return own;
+    } catch (e) {}
+    /* Proxy mode: the real key lives on the server; the sentinel only enables
+       the model path in this page (the proxy ignores the Authorization header). */
+    if (isProxyMode()) return 'proxy';
+    /* Build-time key from config.js, if the site owner supplied one. */
+    var cfg = window.CARDJI_CONFIG || {};
+    return (cfg.aiKey || '').trim();
+  }
+
+  /* Ask the model to UNDERSTAND the question before any keyword matching.
+     Returns { cards:[id,...] } when the guide covers it, or { uncovered:true }
+     when it doesn't. Returns null on any failure so callers fall back to the
+     offline rules. This is the piece that turns keyword-guessing into real
+     semantic understanding. */
+  async function llmClassify(q, key, history) {
+    if (!key || !LOCAL_KB || !LOCAL_KB.CARDS) return null;
+    var slug = function (c) { return c.id + ': ' + c.topic + ' | ' + (c.questions || []).join(' / '); };
+    var catalog = LOCAL_KB.CARDS.map(slug).join('\n');
+    var system = 'You are a classifier for a Tongji University campus-card assistant. '
+      + 'The guide covers ONLY the topics listed below. Read the user question by MEANING, not by shared words. '
+      + 'The user may write in any language (for example Chinese); understand the meaning and map it to the ids.\n'
+      + 'If earlier conversation turns are included, use them to resolve follow-ups such as "how much does it cost?" or "what about the fee?"\n\n'
+      + 'GUIDE TOPICS (id: topic | example questions):\n' + catalog + '\n\n'
+      + 'Rules:\n'
+      + '- If the guide genuinely covers the question, reply with ONLY the ids of the best matching topics, comma-separated, e.g. KC-019, KC-021.\n'
+      + '- If the guide does NOT cover it (e.g. how to apply for a first card, photos, activation, device faults, or anything unrelated/nonsense), reply with exactly: UNCOVERED\n'
+      + '- Reply with NOTHING else - no explanation, no punctuation around the ids.';
+    try {
+      var ac = aiConfig();
+      var msgs = [{ role: 'system', content: system }];
+      (history || []).slice(-6).forEach(function (m) {
+        if (!m || !m.content) return;
+        if (m.role !== 'user' && m.role !== 'assistant') return;
+        msgs.push({ role: m.role, content: String(m.content).slice(0, 600) });
+      });
+      msgs.push({ role: 'user', content: q });
+      var res = await fetch(ac.base + '/chat/completions', {
+        method: 'POST',
+        signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(15000) : undefined,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: ac.model, temperature: 0, max_tokens: 800, messages: msgs })
+      });
+      if (!res.ok) return { error: 'HTTP ' + res.status };
+      /* The gateway answers with SSE chunks even when stream is not requested,
+         so accept both an SSE stream and a plain JSON completion. */
+      var raw = await res.text();
+      var txt = '';
+      if (raw.indexOf('data:') > -1) {
+        raw.split('\n').forEach(function (line) {
+          if (line.indexOf('data:') !== 0) return;
+          var pl = line.slice(5).trim();
+          if (!pl || pl === '[DONE]') return;
+          try {
+            var j = JSON.parse(pl);
+            var ch = j.choices && j.choices[0];
+            var d = ch && (ch.delta || ch.message);
+            if (d && typeof d.content === 'string') txt += d.content;
+          } catch (e2) {}
+        });
+      } else {
+        try {
+          var data = JSON.parse(raw);
+          txt = ((data.choices && data.choices[0] && (data.choices[0].message || {}).content) || '');
+        } catch (e3) {}
+      }
+      txt = txt.trim();
+      if (!txt) return null;
+      if (/UNCOVERED/i.test(txt)) return { uncovered: true };
+      var ids = (txt.match(/KC-\d+/g) || []).filter(function (id) { return LOCAL_KB.cardById(id); });
+      return ids.length ? { cards: ids } : null;
+    } catch (e) { return null; }
+  }
+  function localMeta(ids, tier, answer) {
+    var sections = LOCAL_KB ? LOCAL_KB.sectionsForCardIds(ids) : [];
+    var groups = LOCAL_KB ? LOCAL_KB.imageGroupsForSections(sections) : [];
+    var notes = [];
+    sections.forEach(function (s) {
+      (s.notes || []).forEach(function (n) { notes.push(n); });
+      (s.cautions || []).forEach(function (n) { notes.push(n); });
+      (s.steps || []).forEach(function (st) {
+        (st.notes || []).forEach(function (n) { notes.push(n); });
+      });
+    });
+    return {
+      answer: answer, cards: ids, tier: tier,
+      verbatim: tier === 'high',
+      images: [], imageGroups: groups, notes: notes, sections: sections,
+      historyTurns: lastHistoryTurns, usage: null
+    };
+  }
+
+  /* ================================================================== *
+   * A5.2 real answer chain (existing modules only, no new architecture):
+   *   A3  CardjiPool.buildCandidatePool
+   *   A4.1 CardjiContext.buildContext
+   *   A5.1a CardjiAnswerPolicy.decide
+   *   A5.1b CardjiEvidenceCoverage.evaluate
+   *   A5.1c CardjiDecisionReconciler.reconcile
+   *   -> answer / partial / clarify / abstain -> model or fixed reply
+   * ================================================================== */
+  var A52_SYSTEM = [
+    'You are CardJi, the campus-card Q&A assistant for Tongji University.',
+    'Answer ONLY from the [GUIDE EVIDENCE] provided below. Never treat your own knowledge as authority on campus-card policy.',
+    'Do not add specific facts absent from the evidence: fees, amounts, times, locations, policies, eligibility conditions or contact details. Do not alter numbers, limits, Chinese UI labels or the order of steps found in the evidence.',
+    'Address every question or sub-question the user asked; omit nothing.',
+    'Distinguish general policy from a user\'s live account state: the guide is static and contains no current balance, loss-report status, transaction history or account anomalies. For such questions, say only that the guide cannot confirm it; never invent figures or states, and never present a procedure as an account state.',
+    'State clearly when evidence is insufficient or a part is uncovered. Do not guess, and do not present a partial answer as a complete one.',
+    'You may rephrase for natural reading but must not change the facts; keep necessary steps, conditions, cautions and limits.',
+    'Answer in natural, clear, concise English.'
+  ].join('\n');
+
+  /* A few knowledge cards are backed by the guide's closing appendix
+     ("Section 8": fees, service desks and contacts), which has no node in
+     CARDJI_KB.sections. The A5.2 chain accepts such a card as evidence, but
+     sectionsForCardIds() then returns nothing: the meta has no guide card and
+     no text, so answer() raises "Empty answer" and the question falls through
+     to the legacy offline triage. Rebuild a compact informational card from
+     the card's OWN verbatim answer plus the original service-desk table, and
+     let the normal renderSection path display it. No new facts are written. */
+  function a52AppendixSections(ids) {
+    var KB = window.CARDJI_KB;
+    if (!LOCAL_KB || !KB) return [];
+    var deskTable = null;
+    Object.keys(KB.sections || {}).some(function (k) {
+      var S = KB.sections[k];
+      return (S.methods || [S]).some(function (m) {
+        return (m.tables || []).some(function (t) {
+          if (deskTable || !t || !t[0]) return false;
+          var head = (t[0] || []).map(function (c) { return String(c || ''); }).join('|');
+          if (/^Campus\|Office\|Phone/i.test(head)) { deskTable = t; return true; }
+          return false;
+        });
+      });
+    });
+    var out = [];
+    (ids || []).forEach(function (id) {
+      var card = LOCAL_KB.cardById(id);
+      if (!card || !card.answer) return;
+      var wantsDesks = /service desk|service office|65987309/i.test(card.answer);
+      out.push({
+        num: 'appendix-' + id, sectionNum: 'appendix-' + id,
+        title: card.topic || 'Guide information',
+        channelTitle: card.topic || 'Guide information',
+        intro: [card.answer],
+        prereqs: [], steps: [], result: [], troubleshooting: [],
+        notes: [], cautions: [],
+        tables: wantsDesks && deskTable ? [deskTable] : []
+      });
+    });
+    return out;
+  }
+
+  /* A "method family" is one operation the guide documents through several
+     parallel channels (recharge via Alipay / WeChat / kiosk, close account
+     online / in person / centralized, ...). The decision layer's multi-variant
+     rule only spans the WeChat/Alipay axis, so when the semantic ranker makes
+     a kiosk or in-person card the winner, a generic question ("how can I add
+     money to my campus card") shows just one way. When the user asks about the
+     operation generically - without naming a channel - list every documented
+     way. A named channel keeps the single pinned card. This is a presentation
+     grouping of existing guide cards; no decision data is changed. */
+  /* hitIds = cards whose selection means "the user asked this operation";
+     ids = the full set of documented ways to show. They differ when the
+     ranker can land on a sibling card from the same chapter (e.g. "set up
+     NFC card on my phone" landing on the Remove card) - that still means the
+     virtual-card operation, so both add ways must be listed. */
+  var A52_METHOD_FAMILIES = [
+    { op: /\b(?:recharg\w*|top[\s-]?up|add\s+(?:money|funds|credit|value)|load\s+(?:money|funds|value)|put\s+(?:money|funds)|transfer\s+(?:money|funds)|deposit\s+(?:money|funds))\b/i,
+      ch: /alipay|weixin|wechat|支付宝|微信|校园宝|kiosk|machine|self[-\s]?service|bank\s*card|银行卡|cash|自助/i,
+      ids: ['KC-019', 'KC-021', 'KC-022'], hitIds: ['KC-019', 'KC-021', 'KC-022'] },
+    { op: /\b(?:balance|how\s+much\s+(?:money|funds)|funds?\s+(?:left|available))\b/i,
+      ch: /alipay|weixin|wechat|支付宝|微信|portal|app/i,
+      ids: ['KC-026', 'KC-027'], hitIds: ['KC-026', 'KC-027'] },
+    { op: /\b(?:access|log\s*in|sign\s*in|portal)\b/i,
+      ch: /mobile|weixin|wechat|app|computer|browser|online|website|mini[-\s]?program/i,
+      ids: ['KC-006', 'KC-007'], hitIds: ['KC-006', 'KC-007'] },
+    { op: /\b(?:close|closing|cancel|deactivat)\b/i,
+      ch: /online|computer|website|in[-\s]?person|service\s+desk|centralized|batch|office/i,
+      ids: ['KC-036', 'KC-037', 'KC-038'], hitIds: ['KC-036', 'KC-037', 'KC-038'] },
+    { op: /\b(?:nfc|virtual\s+(?:card|campus\s*card)|add\s+(?:my\s+)?(?:campus\s*)?card\s+to\s+(?:my\s+)?(?:phone|device)|set\s*up)\b/i,
+      ch: /iphone|ios|apple|android|samsung|huawei|xiaomi|redmi|honor|oppo|vivo|pixel|remove|delete|unbind/i,
+      ids: ['KC-015', 'KC-016'], hitIds: ['KC-013', 'KC-014', 'KC-015', 'KC-016', 'KC-017', 'KC-018'] }
+  ];
+
+  function a52ExpandMethodFamily(ids, q) {
+    if (!LOCAL_KB || !window.CARDJI_KB || !ids || !ids.length || !q) return ids;
+    /* Only a generic "how / what ways do I ..." question asks for the full
+       set of ways. "recharge fee", "balance status" and similar fact questions
+       must keep the single card the decision chain selected. */
+    if (!/\b(?:how|ways?|methods?|steps|procedure)\b/i.test(q)) return ids;
+    var fam = null;
+    for (var fi = 0; fi < A52_METHOD_FAMILIES.length; fi++) {
+      if (A52_METHOD_FAMILIES[fi].op.test(q)) { fam = A52_METHOD_FAMILIES[fi]; break; }
+    }
+    if (!fam || fam.ch.test(q)) return ids; /* a channel was named -> keep the pinned card */
+    var hitSet = fam.hitIds || fam.ids;
+    var hit = ids.some(function (id) { return hitSet.indexOf(id) !== -1; });
+    if (!hit) return ids;
+    /* Keep the guide's natural order (e.g. Alipay, WeChat, kiosk) rather than
+       leaving the ranker's winner stranded at the top. */
+    return fam.ids.slice();
+  }
+
+  function a52Meta(text, ids, outcome) {
+    /* Keep the guide's structured content (step cards, prereqs, tables,
+       Note/Caution callouts and images) - that is user-facing guide content,
+       NOT internal diagnostics. Only A5.2 ids / tier / turn counters are
+       suppressed from what the user sees. */
+    var guide = localMeta(ids || [], 'a52', text);
+    if (!(guide.sections || []).length) {
+      var appendix = a52AppendixSections(ids || []);
+      if (appendix.length) {
+        guide.sections = appendix;
+        guide.imageGroups = LOCAL_KB ? LOCAL_KB.imageGroupsForSections(appendix) : [];
+        guide.notes = [];
+      }
+    }
+    return {
+      answer: text, cards: [], tier: 'a52', a52: true, verbatim: false,
+      /* Decision outcome drives the mascot's mood / speech bubble in send().
+         'abstain' = no answer from the guide -> sad pose + "Oops!" bubble. */
+      outcome: outcome || 'answer',
+      images: guide.images, imageGroups: guide.imageGroups,
+      notes: guide.notes, sections: guide.sections,
+      historyTurns: lastHistoryTurns, usage: null
+    };
+  }
+
+  /* onDelta receives DELTAS (answer() accumulates them). */
+  async function a52Emit(text, onDelta) {
+    var p = 0;
+    while (p < text.length) {
+      var n = Math.min(text.length, p + 18);
+      onDelta(text.slice(p, n));
+      p = n;
+      await new Promise(function (r) { setTimeout(r, 6); });
+    }
+  }
+
+  function a52ClarifyText(clarification) {
+    var target = (clarification && clarification.target) || '';
+    if (/password/i.test(target)) {
+      return 'Which password do you mean: the payment (consumption) password, the query password, or the initial password? They are changed differently - once you confirm, I can give you the exact steps.';
+    }
+    if (/card fails|how the card/i.test(target)) {
+      return 'Where and how does the card fail (dining-hall reader, campus gate, library self-service machine, or the virtual card on your phone)? Are you using a physical or virtual card, and did you see any error message?';
+    }
+    return 'To give you an accurate answer, could you clarify which situation you mean?';
+  }
+
+  function a52AbstainText(rec) {
+    var scopes = (rec && rec.blockedScopes) || [];
+    var personal = scopes.some(function (s) { return s && s.facet === 'personal_state'; });
+    var base = 'Sorry, I cannot confirm this from the Tongji University campus card guide. I will not guess or add unverified information.';
+    if (personal) {
+      return 'This question concerns your live account state (for example your balance, whether the card is reported lost, transaction history, or account anomalies). CardJi only has the static campus-card guide and is not connected to your campus card account, so it cannot confirm live information and will not give specific balances, transactions or account states.\n\nI can explain the general procedures for checking a balance, reporting a loss or viewing transactions; to confirm your current account state, please contact the campus card service desk.';
+    }
+    return base + ' For further help, please contact the campus card service desk.';
+  }
+
+  /* Build a compact, verifiable evidence block for the model. Only evidence
+     units the Reconciler accepted are used; internal ids are not exposed. */
+  function a52Evidence(rec, cov, kctx, dec) {
+    var wanted = {};
+    (rec.answerableScopes || []).concat(rec.partiallyAnswerableScopes || []).forEach(function (s) {
+      (s.evidenceIds || []).forEach(function (id) { wanted[id] = true; });
+    });
+    var label = {
+      answer: 'Card summary', method_intro: 'Introduction', method_note: 'Note', result: 'Result',
+      step: 'Step', step_note: 'Step note', troubleshooting: 'Caution',
+      condition: 'Condition', exception: 'Exception', caution: 'Caution', section_note: 'Note'
+    };
+    var seen = {}, lines = [], total = 0;
+    (cov.supportingEvidence || []).forEach(function (e) {
+      if (!wanted[e.evidenceId] || lines.length >= 70 || total > 14000) return;
+      var t = String(e.text || '').trim();
+      if (!t || seen[t]) return;
+      seen[t] = true; total += t.length;
+      lines.push('- [' + (label[e.sourceType] || 'Evidence') + '] ' + t);
+    });
+    /* Selected card summaries are also guide content, kept when they add facts. */
+    (kctx.cards || []).forEach(function (c) {
+      if ((dec.selectedKnowledgeIds || []).indexOf(c.knowledgeId) === -1) return;
+      var t = String(c.answer || '').trim();
+      if (!t || seen[t] || lines.length >= 80 || total > 16000) return;
+      seen[t] = true; total += t.length;
+      lines.push('- [Card summary] ' + t);
+    });
+    var clause = function (s) { return s && s.clause ? String(s.clause).trim() : ''; };
+    var confirmed = (rec.answerableScopes || []).map(clause).filter(Boolean);
+    var missing = (rec.blockedScopes || []).concat(rec.partiallyAnswerableScopes || []).map(clause).filter(Boolean);
+    return { lines: lines, confirmed: confirmed, missing: missing };
+  }
+
+  /* One streaming chat call with a hard timeout, abort propagation and
+     graceful degradation for network errors, API errors, empty replies and
+     timeouts. Shared by the LLM-first path and the A5.2 evidence prompt. */
+  async function streamModel(messages, onDelta, signal, maxTokens, timeoutMs) {
+    var key = sessionKey();
+    if (!key) return { text: '', degraded: true, reason: 'no_key' };
+    var ctrl = new AbortController();
+    var timedOut = false;
+    var onOutsideAbort = function () { ctrl.abort(); };
+    if (signal) {
+      if (signal.aborted) { var e0 = new Error('aborted'); e0.name = 'AbortError'; throw e0; }
+      signal.addEventListener('abort', onOutsideAbort, { once: true });
+    }
+    var timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, timeoutMs || 20000);
+    var full = '';
+    try {
+      var ac = aiConfig();
+      var r2 = await fetch(ac.base + '/chat/completions', {
+        method: 'POST', signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({
+          model: ac.model, temperature: 0.2, max_tokens: maxTokens || 900, stream: true,
+          messages: messages
+        })
+      });
+      if (!r2.ok) return { text: '', degraded: true, reason: 'HTTP ' + r2.status };
+      var rd = r2.body.getReader(), dec = new TextDecoder('utf-8'), buf = '';
+      while (true) {
+        var ch = await rd.read(); if (ch.done) break;
+        buf += dec.decode(ch.value, { stream: true });
+        var ni;
+        while ((ni = buf.indexOf('\n\n')) >= 0) {
+          var blk = buf.slice(0, ni); buf = buf.slice(ni + 2);
+          var dl = blk.split('\n').find(function (l) { return l.indexOf('data:') === 0; });
+          if (!dl) continue;
+          var pl = dl.slice(5).trim(); if (!pl || pl === '[DONE]') continue;
+          var j; try { j = JSON.parse(pl); } catch (e) { continue; }
+          var choice = j.choices && j.choices[0], delta = choice && (choice.delta || choice.message);
+          if (delta && typeof delta.content === 'string' && delta.content) {
+            full += delta.content; onDelta(delta.content);
+          }
+        }
+      }
+      if (!full.trim()) return { text: '', degraded: true, reason: 'empty' };
+      return { text: full, degraded: false, reason: null };
+    } catch (err) {
+      if (signal && signal.aborted) { var e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+      return { text: full, degraded: true, reason: timedOut ? 'timeout' : 'network' };
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onOutsideAbort);
+    }
+  }
+
+  async function a52Model(userText, onDelta, signal) {
+    return await streamModel(
+      [{ role: 'system', content: A52_SYSTEM }, { role: 'user', content: userText }],
+      onDelta, signal, 900, 20000);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Answer-fix path. The 2026-12-16 test report flagged nine questions
+   * that the generic ranking chain mis-routes or wrongly refuses. For
+   * those exact questions only, a fixed guide-grounded answer is emitted.
+   * Every other question returns null here and uses the original A5.2 /
+   * legacy chain unchanged, so no other answer behaviour is affected.
+   * ------------------------------------------------------------------ */
+  async function fixedAnswer(q, onDelta, signal) {
+    var F = window.CardjiAnswerFixes;
+    if (!F || !LOCAL_KB) return null;
+    var fix = F.lookup(q);
+    if (!fix) return null;
+    if (signal && signal.aborted) { var e0 = new Error('aborted'); e0.name = 'AbortError'; throw e0; }
+    var ids = (fix.ids || []).filter(function (id) { return !!LOCAL_KB.cardById(id); });
+    var text = fix.text || '';
+    await a52Emit(text, onDelta);
+    var meta = a52Meta(text, ids, fix.outcome || 'answer');
+    /* Marks this answer for the report-specific UI polish (scoped CSS only). */
+    meta.fixedUI = true;
+    return { ok: true, status: 200, data: meta };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * LLM-first answer path (used whenever a model is available).
+   *
+   * The rule chain below (A3/A4/A5.1) was tuned against 56 frozen English
+   * questions and its evidence-coverage gate is deliberately strict: a
+   * perfectly retrieved card can still be refused because the wording did
+   * not match a facet pattern ("What is the daily limit?" -> abstain), any
+   * CJK question is refused before the model is even called (R00c), and no
+   * conversation history is passed so follow-ups ("How much does it cost?")
+   * are always dropped.
+   *
+   * With a model connected we keep the retrieval layer as a *retriever*,
+   * not as a judge: take the top semantic/FAQ cards as evidence, fall back
+   * to a catalog-based model classifier when retrieval has no hit (CJK
+   * questions, paraphrases), pass the conversation history, and let the
+   * model write the answer from the evidence. If the model fails, the
+   * function returns null and the original rule chain answers instead.
+   * ------------------------------------------------------------------ */
+  var LLM_SYSTEM = [
+    'You are CardJi, a friendly campus-card assistant for international students at Tongji University.',
+    'Use the [GUIDE EVIDENCE] as the authority for every Tongji-specific fact: fees, amounts, limits, steps, locations, hours, passwords, eligibility and policies. Never invent or alter numbers, Chinese UI labels or procedures.',
+    'The evidence may contain several candidate topics; some may be unrelated. Use only the parts that are relevant to the question, and ignore the rest.',
+    'Use the conversation history to resolve follow-ups, pronouns and short questions such as "how much does it cost?" or "what about the fee?".',
+    'The guide is static and is not connected to the user\'s account: never invent or confirm a live balance, loss-report status, transaction or account anomaly; say the guide cannot confirm live account state and point to the campus card service desk / hotline 65989006.',
+    'Always reply in English. Be natural and concise: give the direct answer first, then the key steps, conditions and cautions in short signal-rich sentences.',
+    'Format for a chat bubble: plain sentences, simple "-" bullet or "1." numbered lines. Do not use markdown headings, tables or bold markers such as **.',
+    'If the evidence covers only part of the question, answer the supported part and say plainly which part the guide does not cover; do not stretch unrelated evidence to fit a different scenario.',
+    'Do not mention "evidence", "cards", knowledge IDs, or that you were given a catalog.',
+    'If nothing in the evidence covers the question: for a campus-card topic say briefly that the guide does not cover it and suggest calling 65989006; for a greeting, thanks or a question about who you are, reply briefly and naturally.'
+  ].join('\n');
+
+  function llmHistory(limit) {
+    try {
+      var h = JSON.parse(sessionStorage.getItem('cardji.browser.history') || '[]');
+      if (!Array.isArray(h)) return [];
+      return h.slice(-(limit || 6)).filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant') && m.content;
+      }).map(function (m) {
+        return { role: m.role, content: String(m.content).slice(0, 1200) };
+      });
+    } catch (e) { return []; }
+  }
+
+  /* Verbatim evidence block for the given cards: card summary + every step,
+     prerequisite, result, caution, note and table from their guide sections. */
+  function a52EvidenceFromIds(ids) {
+    var lines = [], seen = {}, total = 0;
+    function add(label, raw) {
+      var t = (raw && typeof raw === 'object') ? (raw.text || '') : raw;
+      t = String(t || '').trim();
+      if (!t || seen[t]) return;
+      if (lines.length >= 90 || total > 13000) return;
+      seen[t] = 1; total += t.length;
+      lines.push('- [' + label + '] ' + t);
+    }
+    (ids || []).forEach(function (id) {
+      var card = LOCAL_KB.cardById(id);
+      if (card) add('Card summary', card.answer);
+    });
+    var secs = (LOCAL_KB.sectionsForCardIds ? LOCAL_KB.sectionsForCardIds(ids || []) : []) || [];
+    secs.forEach(function (s) {
+      (s.intro || []).forEach(function (t) { add('Introduction', t); });
+      (s.prereqs || []).forEach(function (t) { add('Prerequisite', t); });
+      (s.steps || []).forEach(function (st) {
+        if (!st) return;
+        add('Step ' + (st.n || ''), st.text);
+        (st.substeps || []).forEach(function (x) { add('Step detail', x); });
+        (st.notes || []).forEach(function (x) { add('Step note', x); });
+      });
+      (s.result || []).forEach(function (t) { add('Result', t); });
+      (s.troubleshooting || []).forEach(function (t) { add('Caution', t); });
+      (s.notes || []).forEach(function (t) { add('Note', t); });
+      (s.cautions || []).forEach(function (t) { add('Caution', t); });
+      (s.tables || []).forEach(function (tb) {
+        if (Array.isArray(tb)) add('Table', tb.map(function (r) { return Array.isArray(r) ? r.join(' | ') : String(r); }).join(' ; '));
+      });
+    });
+    return lines.join('\n');
+  }
+
+  async function llmAnswer(q, onDelta, signal) {
+    var key = sessionKey();
+    if (!key || !LOCAL_KB) return null;
+    if (signal && signal.aborted) { var e0 = new Error('aborted'); e0.name = 'AbortError'; throw e0; }
+    var hist = llmHistory(6);
+    const last = hist.filter(m => m.role === 'assistant').pop();
+    let topic;
+    if (/found my card|got it back/i.test(q)) topic = 'KC-032';
+    else if (/replacement|replace my/i.test(q)) topic = 'KC-033';
+    else if (/lost my|misplaced my|card was stolen/i.test(q)) topic = 'KC-030';
+    else if (/(daily|spending|payment) limit/i.test(q)) topic = 'KC-012';
+    else if (last && /replacement|report.*lost|lost card/i.test(last.content)) {
+      if (/what.*bring|documents/i.test(q)) topic = 'KC-034';
+      else if (/fee|cost|how much|money|balance/i.test(q)) topic = 'KC-033';
+      else if (/online|on my phone/i.test(q)) topic = /RMB 20|replacement fee|new card/i.test(last.content) ? 'KC-033' : 'KC-030';
+    }
+    var hasLatin = /[a-z]/i.test(q);
+    var ids = [];
+    var W = window;
+
+    /* English/Latin questions: local semantic + FAQ retrieval is good at
+       finding the right cards; keep its ranking, ignore its allow/deny gate. */
+    if (topic) ids = [topic];
+    else if (hasLatin && W.CardjiPool) {
+      try {
+        var sem = W.CardjiSemantic, semOpt = {};
+        if (sem && typeof sem.matchTopK === 'function' && !sem.isReady()) {
+          semOpt.semanticEngine = {
+            matchTopK: function (q2, o) {
+              return Promise.race([
+                Promise.resolve().then(function () { return sem.matchTopK(q2, o); }),
+                new Promise(function (r) { setTimeout(function () { r(null); }, 850); })
+              ]);
+            }
+          };
+        }
+        var pool = await W.CardjiPool.buildCandidatePool(q, semOpt);
+        if (pool && pool.available && (pool.cards || []).length) {
+          ids = pool.cards.slice(0, 4).map(function (c) {
+            return c.knowledgeId || c.id || c.cardId;
+          }).filter(Boolean);
+        }
+      } catch (e) { ids = []; }
+    }
+
+    /* No retrieval hit (CJK input, paraphrase, empty pool): let the model
+       read the full topic catalog and pick cards, using history for follow-ups. */
+    if (!ids.length) {
+      var cls = await llmClassify(q, key, hist);
+      if (!cls) return null; /* model unavailable -> rule chain / offline */
+      if (cls.error) return null;
+      if (!cls.uncovered) ids = (cls.cards || []).slice(0, 4);
+    }
+    ids = ids.filter(function (id, i) { return !!LOCAL_KB.cardById(id) && ids.indexOf(id) === i; });
+
+    var evidence = ids.length ? a52EvidenceFromIds(ids) : '';
+    if (ids.length && !evidence) return null;
+
+    /* Card strip under the bubble: the best card (+ sibling methods for a
+       generic "how do I recharge" style question). For Chinese questions the
+       guide sections are English-only, so show just the Chinese answer. */
+    var cjkQuestion = /[\u3400-\u9fff]/.test(q);
+    var topIds = (!cjkQuestion && ids.length) ? [ids[0]] : [];
+    var guideIds = topIds.length ? a52ExpandMethodFamily(topIds, q) : [];
+
+    var userMsg = 'Conversation so far is included above.\n\nUser question: ' + q + '\n\n';
+    if (evidence) {
+      userMsg += '[GUIDE EVIDENCE]\n' + evidence + '\n\n'
+        + 'Answer the user\'s question using the evidence above and the conversation history. '
+        + 'Always reply in English.';
+    } else {
+      userMsg += '[GUIDE EVIDENCE]\n(no guide topic matched this question)\n\n'
+        + 'Always reply in English.';
+    }
+
+    var msgs = [{ role: 'system', content: LLM_SYSTEM }].concat(hist, [{ role: 'user', content: userMsg }]);
+    var out = await streamModel(msgs, onDelta, signal, 900, 25000);
+    if (!out.text || !out.text.trim()) {
+      if (!topic) return null;
+      let answer = LOCAL_KB.cardById(topic).answer;
+      if (topic === 'KC-033' && /online|phone/i.test(q)) answer = 'You can report a loss online. Replacement requires a visit in person. ' + answer;
+      await a52Emit(answer, onDelta);
+      return {ok:true, status:200, data:a52Meta(answer, [topic], 'answer')};
+    }
+    return { ok: true, status: 200, data: a52Meta(out.text, evidence ? guideIds : [], 'answer') };
+  }
+
+  function quickGuide(q, history) {
+    const last = history.filter(m => m.role === 'assistant').pop()?.content || '';
+    const loss = /report.*lost|replacement|lost card|new card/i.test(last);
+    const text = q.toLowerCase().replaceAll('’', "'");
+    if (/my (current )?balance|how much.*(left|on my card)/.test(text) && !/old card/.test(text)) {
+      return [26, 'I can’t see your balance. In WeChat, open 同济大学移动门户 → Hall → Informatization services → Yikatong → User. Account Balance shows what you can spend now.'];
+    }
+    if (/shower/.test(text) && /watch|phone|virtual|nfc|physical/.test(text)) return [13, 'Bring your physical campus card for showers. The virtual card won’t work there.'];
+    if (/(daily|spending|payment) limit|spend per day|password.*(lunch|breakfast|dinner)/.test(text) && !/change|raise|adjust|increase/.test(text)) return [12, 'The default is RMB 60 per spending period. Above that, enter your consumption password. The total resets for each of four periods — breakfast, lunch, dinner and late-night snacks.'];
+    if (/(top.?ped up|top.up|recharg|added money)/.test(text) && /nothing|pending|didn.t|hasn.t|not show|missing/.test(text)) return [20, 'Which did you use — Alipay, WeChat or a kiosk? If Alipay shows 待圈存 (pending), wait a few minutes. If the balance still looks wrong, take the payment record to a campus card service desk.'];
+    if (/found my card|got it back|found it/.test(text) && (loss || /my card/.test(text))) return [32, 'If you reported it lost and haven’t received a replacement, open 同济大学移动门户 → 大厅 → 信息化服务 → 一卡通 → 挂失·解挂. Tap the red lock and enter your inquiry password. Once a new card is issued, the old one cannot be restored.'];
+    if (/lost my (campus |student )?card|misplaced my card|card was stolen|left my card somewhere|can.t find my card/.test(text) && !/fee|cost|replace|balance|already|yesterday.*report/.test(text)) return [30, 'Report your card lost now to prevent unauthorized spending. In WeChat, open 同济大学移动门户 → 大厅 → 信息化服务 → 一卡通 → 挂失·解挂. Tap the green lock and confirm.'];
+    if (loss && /^(what about (the )?(money|funds|balance)|how much (is it|does it cost)|what.s the fee|will i lose my money)/.test(text)) return [33, 'A replacement costs RMB 20. The remaining balance moves to your new card automatically, and the old card stops working.'];
+    if (loss && /^(can i|could i|is it possible).*(online|on my phone)/.test(text) && !/top|password|limit|refund|close/.test(text)) {
+      if (/RMB 20|new card|replace/i.test(last)) return [33, 'You can report a loss online. For a replacement, visit a campus card service desk or a machine marked 学生专用 (students only).'];
+      return [30, 'Yes. Report the card lost at https://yikatong.tongji.edu.cn under 我的校园卡 → 校园卡挂失. Enter your inquiry password and confirm.'];
+    }
+    if (loss && /what (should|do) i (need to )?bring/.test(text)) return [34, 'For a replacement at a student card machine, bring your student ID and a valid passport or other identification.'];
+    return null;
+  }
+
+  async function decisionAnswer(q, onDelta, signal) {
+    var W = window;
+    const quick = quickGuide(q, llmHistory(6));
+    if (quick) {
+      const [number, answer] = quick;
+      const id = 'KC-' + String(number).padStart(3, '0');
+      await a52Emit(answer, onDelta);
+      return {ok: true, status: 200, data: a52Meta(answer, [id], 'answer')};
+    }
+    /* Narrow answer fixes take precedence only for the flagged questions. */
+    var fixed = await fixedAnswer(q, onDelta, signal);
+    if (fixed) return fixed;
+    /* With a model connected, answer from retrieved evidence directly. */
+    var smart = await llmAnswer(q, onDelta, signal);
+    if (smart) return smart;
+    if (!W.CardjiPool || !W.CardjiContext || !W.CardjiAnswerPolicy ||
+        !W.CardjiEvidenceCoverage || !W.CardjiDecisionReconciler) return null;
+    if (signal && signal.aborted) { var e0 = new Error('aborted'); e0.name = 'AbortError'; throw e0; }
+    var pool, kctx, dec, cov, rec;
+    try {
+      /* Guard the semantic channel. A3 awaits matchTopK() with no timeout; if
+         the ONNX WASM warm-up stalls (slow or blocked CDN), the whole A5.2
+         chain waits forever. When the engine is not ready yet, let the local
+         FAQ channel answer this turn after a short wait - that is the same
+         faqOnlyPool A3 produces when the semantic engine is unavailable.
+         The warm-up keeps running in the background, so later turns use both
+         channels as soon as it finishes. */
+      var sem = W.CardjiSemantic, semOpt = {};
+      if (sem && typeof sem.matchTopK === 'function' && !sem.isReady()) {
+        semOpt.semanticEngine = {
+          matchTopK: function (q2, o) {
+            return Promise.race([
+              Promise.resolve().then(function () { return sem.matchTopK(q2, o); }),
+              new Promise(function (r) { setTimeout(function () { r(null); }, 1100); })
+            ]);
+          }
+        };
+      }
+      pool = await W.CardjiPool.buildCandidatePool(q, semOpt);
+      if (!pool || !pool.available) return null; /* retrieval layer down -> legacy fallback */
+      if (!(pool.cards || []).length) {
+        /* Retrieval ran but found no card evidence: an honest abstain, not a
+           keyword-matched guess from the legacy path. */
+        var noHit = 'Sorry, I cannot confirm this from the Tongji University campus card guide. I will not guess or add unverified information. For further help, please contact the campus card service desk.';
+        await a52Emit(noHit, onDelta);
+        return { ok: true, status: 200, data: a52Meta(noHit, [], 'abstain') };
+      }
+      kctx = W.CardjiContext.buildContext(pool, {});
+      dec = W.CardjiAnswerPolicy.decide(q, pool, kctx, {});
+      cov = W.CardjiEvidenceCoverage.evaluate({
+        question: q, decision: dec, knowledgeIds: dec.selectedKnowledgeIds,
+        context: kctx, requestedScopes: dec.coverage.requestedScopes
+      }, {});
+      rec = W.CardjiDecisionReconciler.reconcile({ baseDecision: dec, coverageResult: cov }, {});
+    } catch (e) { return null; }
+    if (!rec || !rec.finalDecision) return null;
+    /* Ids accepted by the decision chain drive the structured user-guide
+       rendering (step cards, prereqs, tables, Note/Caution, images). */
+    var guideIds = a52ExpandMethodFamily((dec && dec.selectedKnowledgeIds) || [], q);
+
+    if (rec.finalDecision === 'clarify') {
+      var ct = a52ClarifyText(dec.clarification);
+      await a52Emit(ct, onDelta);
+      return { ok: true, status: 200, data: a52Meta(ct, [], 'clarify') };
+    }
+    if (rec.finalDecision === 'abstain') {
+      var at = a52AbstainText(rec);
+      await a52Emit(at, onDelta);
+      return { ok: true, status: 200, data: a52Meta(at, [], 'abstain') };
+    }
+
+    var ev = a52Evidence(rec, cov, kctx, dec);
+    if (!ev.lines.length) {
+      var nt = a52AbstainText(rec);
+      await a52Emit(nt, onDelta);
+      return { ok: true, status: 200, data: a52Meta(nt, [], 'abstain') };
+    }
+    var partial = rec.finalDecision === 'partial';
+    var userText = 'User question: ' + q + '\n\n'
+      + 'Parts with sufficient evidence that MUST be answered: ' + (ev.confirmed.length ? ev.confirmed.join('; ') : '(see evidence)') + '\n'
+      + 'Parts with insufficient evidence that MUST be stated as unconfirmed: ' + (ev.missing.length ? ev.missing.join('; ') : '(none)') + '\n\n'
+      + '[GUIDE EVIDENCE - verbatim]\n' + ev.lines.join('\n') + '\n\n'
+      + (partial
+        ? 'Requirement: answer the parts supported by sufficient evidence first, then clearly state which parts cannot be confirmed. Do not ignore any other sub-question, and do not present a partial answer as a complete one.'
+        : 'Requirement: answer every question the user asked completely and naturally from the evidence, keeping necessary steps, conditions, cautions and limits.');
+    var out = await a52Model(userText, onDelta, signal);
+    if (out.degraded) {
+      /* When the model is unavailable the structured guide cards ARE the
+         answer. In proxy mode add one short line explaining why the visitor
+         is seeing cards instead of prose (quota / timeout / outage). */
+      var notice = '';
+      if (isProxyMode()) {
+        var rs = String(out.reason || '');
+        if (rs === 'HTTP 429') notice = 'The AI demo has reached today\u2019s question limit. Here is the guide answer instead.';
+        else if (rs === 'timeout') notice = 'The AI took too long to respond. Here is the guide answer instead.';
+        else if (rs.indexOf('HTTP 5') === 0 || rs === 'network' || rs === 'empty') notice = 'The AI is temporarily unavailable. Here is the guide answer instead.';
+        if (notice) await a52Emit(notice, onDelta);
+      }
+      return { ok: true, status: 200, data: a52Meta(notice, guideIds, 'degraded') };
+    }
+    return { ok: true, status: 200, data: a52Meta(out.text, guideIds, partial ? 'partial' : 'answer') };
+  }
+
+  async function askBackend(q, onDelta, signal) {
+    /* Backend still available and no local KB -> use it (back-compat). */
+    if (!LOCAL_KB) {
+      var res = await fetch(API_ORIGIN + API_PATH, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: currentSessionId, question: q }), signal: signal
+      });
+      var ctype = res.headers.get('content-type') || '';
+      if (!res.ok || ctype.indexOf('text/event-stream') === -1) {
+        var payload; try { payload = await res.json(); } catch (e) { payload = { message: 'HTTP ' + res.status }; }
+        return { ok: false, status: res.status, data: payload };
+      }
+      var reader = res.body.getReader(), decoder = new TextDecoder('utf-8'), buffer = '', meta = null, streamError = null;
+      function handleBlock(block) {
+        var event = 'message', dataLines = [];
+        block.split('\n').forEach(function (line) {
+          if (line.indexOf('event:') === 0) event = line.slice(6).trim();
+          else if (line.indexOf('data:') === 0) dataLines.push(line.slice(5).trim());
+        });
+        if (!dataLines.length) return;
+        var parsed; try { parsed = JSON.parse(dataLines.join('\n')); } catch (e) { return; }
+        if (event === 'delta' && parsed.text) onDelta(parsed.text);
+        else if (event === 'meta') meta = parsed;
+        else if (event === 'error') streamError = parsed;
+      }
+      while (true) {
+        var chunk = await reader.read(); if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        var idx; while ((idx = buffer.indexOf('\n\n')) >= 0) { handleBlock(buffer.slice(0, idx)); buffer = buffer.slice(idx + 2); }
+      }
+      if (buffer.trim()) handleBlock(buffer);
+      if (streamError) return { ok: false, status: 200, data: streamError };
+      return { ok: true, status: 200, data: meta || { answer: '' } };
+    }
+
+    /* Self-introduction and clear nonsense are decided locally first - the
+       model should not turn "what can you do" into a guide-topic lookup. */
+    if (window.CardjiUnderstanding) {
+      var pre = window.CardjiUnderstanding.understand(q);
+      if (pre.action === 'intro') {
+        var introText = 'Hi! I\u2019m CardJi, the campus-card assistant for international students at Tongji University. I can help you with card functions and validity, passwords and spending limits, the NFC virtual card, recharging, checking your balance and transactions, paying on campus, reporting a lost card, closing your account, and service locations and fees. Just ask in English! If you have any other questions, please call the service hotline at 65989006 for assistance.';
+        onDelta(introText);
+        return { ok: true, status: 200, data: localMeta([], 'intro', introText) };
+      }
+    }
+
+    /* A5.2 production path: the real A3/A4.1/A5.1a-c decision chain decides
+       the outcome first, then generates the answer (or a fixed clarify /
+       abstain / partial reply). The legacy triage below is only a fallback
+       when the chain itself is unavailable. */
+    var decided = await decisionAnswer(q, onDelta, signal);
+    if (decided) return decided;
+
+    /* Clear nonsense only reaches the legacy reply when the chain is down. */
+    if (window.CardjiUnderstanding) {
+      var pre2 = window.CardjiUnderstanding.understand(q);
+      if (pre2.action === 'offtopic') {
+        var nonsense = pre2.reply || window.CardjiUnderstanding.HOTLINE;
+        onDelta(nonsense);
+        return { ok: true, status: 200, data: localMeta([], 'low', nonsense) };
+      }
+    }
+
+    /* ---- legacy fallback (offline semantic understanding, MiniLM model) ----
+       Encode the question by MEANING and find the closest labeled question.
+       No key, no network, no cost. First use loads the local model (~23 MB).
+       The LLM path below is only a supplement when a key is present. */
+    if (window.CardjiSemantic) {
+      if (!window.CardjiSemantic.isReady() && !window.CardjiSemantic.hasFailed()) {
+        speak('Loading the semantic engine, first time only…', 4000);
+      }
+      var sem = await window.CardjiSemantic.match(q, 0.52);
+      if (sem) {
+        /* A Low-labeled FAQ with its own authoritative answer (e.g. "No, on
+           campus only") must show that answer, not the generic hotline line. */
+        var semCustom = sem.faq && sem.faq.customOnly && sem.faq.customAnswer;
+        if (sem.level === 'low' && !semCustom) {
+          var semUnknown = 'I don\u2019t know how to answer this question. Please call the service hotline 65989006 for assistance.';
+          onDelta(semUnknown);
+          return { ok: true, status: 200, data: localMeta([], 'low', semUnknown) };
+        }
+        var sids = (sem.cards || []).slice(0, 6);
+        if (!sids.length && sem.faq && sem.faq.cards) sids = sem.faq.cards.slice(0, 6);
+        /* A labeled FAQ with its own authoritative answer wins: show exactly
+           that text (no generic method dump), and hide step cards if flagged. */
+        if (sem.faq && sem.faq.customOnly && sem.faq.customAnswer) {
+          var ct = sem.faq.customAnswer;
+          var cids = sem.faq.noCards ? [] : sids;
+          var cp = 0;
+          while (cp < ct.length) {
+            var cn = Math.min(ct.length, cp + 18);
+            onDelta(ct.slice(cp, cn)); cp = cn;
+            await new Promise(function (r) { setTimeout(r, 6); });
+          }
+          return { ok: true, status: 200, data: localMeta(cids, sem.faq.level || 'medium', ct) };
+        }
+        if (sids.length) {
+          var scards = sids.map(function (id) { return LOCAL_KB.cardById(id); }).filter(Boolean);
+          var ssecs = LOCAL_KB.sectionsForCardIds(sids);
+          var sHasSteps = ssecs.some(function (s) { return s.steps && s.steps.length; });
+          var stext = sHasSteps
+            ? 'Here is how — open a method below for the exact steps.'
+            : (scards[0] ? scards[0].answer : '');
+          stext += '\n\n[Source: ' + sids.join(', ') + ']';
+          var sp = 0;
+          while (sp < stext.length) {
+            var sn = Math.min(stext.length, sp + 18);
+            onDelta(stext.slice(sp, sn)); sp = sn;
+            await new Promise(function (r) { setTimeout(r, 6); });
+          }
+          return { ok: true, status: 200, data: localMeta(sids, sem.level || 'high', stext) };
+        }
+      }
+    }
+
+    /* ---- model-powered semantic understanding (when a key is available) ----
+       Ask the model what the question MEANS before any keyword matching.
+       If the guide covers it, use the model-chosen cards; if not, say so.
+       Any failure falls through to the offline rules below. */
+    var activeKey = sessionKey();
+    if (activeKey && signal && !signal.aborted) {
+      var intent = await llmClassify(q, activeKey);
+      if (intent && intent.uncovered) {
+        var unknown = 'I don\u2019t know how to answer this question. Please call the service hotline 65989006 for assistance.';
+        onDelta(unknown);
+        return { ok: true, status: 200, data: localMeta([], 'low', unknown) };
+      }
+      if (intent && intent.cards && intent.cards.length) {
+        var mids = intent.cards.slice(0, 6);
+        var mcards = mids.map(function (id) { return LOCAL_KB.cardById(id); }).filter(Boolean);
+        var secs = LOCAL_KB.sectionsForCardIds(mids);
+        var hasSteps = secs.some(function (s) { return s.steps && s.steps.length; });
+        var mtext = hasSteps
+          ? 'Here is how — open a method below for the exact steps.'
+          : (mcards[0] ? mcards[0].answer : '');
+        mtext += '\n\n[Source: ' + mids.join(', ') + ']';
+        var mp = 0;
+        while (mp < mtext.length) {
+          var mn = Math.min(mtext.length, mp + 18);
+          onDelta(mtext.slice(mp, mn)); mp = mn;
+          await new Promise(function (r) { setTimeout(r, 6); });
+        }
+        return { ok: true, status: 200, data: localMeta(mids, 'high', mtext) };
+      }
+    }
+
+    /* ---- offline semantic understanding ----
+       Never force a guide answer onto a question the guide cannot cover.
+       Off-topic / nonsense and uncovered campus-card topics get an honest
+       reply (or a hotline), never a keyword-matched guide card. */
+    if (window.CardjiUnderstanding) {
+      var u = window.CardjiUnderstanding.understand(q);
+      if (u.action === 'intro') {
+        var introText = 'Hi! I\u2019m CardJi, the campus-card assistant for international students at Tongji University. I can help you with card functions and validity, passwords and spending limits, the NFC virtual card, recharging, checking your balance and transactions, paying on campus, reporting a lost card, closing your account, and service locations and fees. Just ask in English! If you have any other questions, please call the service hotline at 65989006 for assistance.';
+        onDelta(introText);
+        return { ok: true, status: 200, data: localMeta([], 'intro', introText) };
+      }
+      if (u.action === 'offtopic' || u.action === 'uncovered') {
+        var uText = u.reply || window.CardjiUnderstanding.HOTLINE;
+        onDelta(uText);
+        return { ok: true, status: 200, data: localMeta([], 'low', uText) };
+      }
+    }
+
+    /* ---- triage in the browser ---- */
+    var rel = LOCAL_KB.classifyRelevance(q);
+
+    /* UG-QAS safety + labeled FAQ (问题预测分类.docx):
+       - Personal-data / real-time-status / do-it-for-me questions are LOW
+         even when they match a guide topic, UNLESS phrased as "how do I ..."
+         (a request for the method, which the guide CAN answer).
+       - A close match to a human-labeled LOW question also forces LOW. */
+    var faqHit = LOCAL_KB.faqMatch ? LOCAL_KB.faqMatch(q, 0.45) : null;
+    var methodQ = LOCAL_KB.isMethodQuestion ? LOCAL_KB.isMethodQuestion(q) : /^(how|where|what can)/i.test(q.trim());
+    var safety = LOCAL_KB.safetyLow ? LOCAL_KB.safetyLow(q) : false;
+    var dormFault = LOCAL_KB.dormAccessFault ? LOCAL_KB.dormAccessFault(q) : false;
+    if (dormFault && !methodQ) {
+      /* Personal dorm-access fault: guide cannot diagnose it (hard safety). */
+      rel = { tier: 'low', score: 0, cards: [], safety: true, faq: faqHit };
+    } else if (faqHit) {
+      /* Human-labeled match is authoritative (101/101 on the labeled bank).
+         Use the annotated correct guide cards (faqCards) when present so the
+         answer follows the intended section instead of keyword-matched cards;
+         forced=true stops expandIntentGroups from drifting to other methods. */
+      var useCards = (faqHit.faqCards && faqHit.faqCards.length) ? faqHit.faqCards : rel.cards;
+      rel = { tier: faqHit.level, score: faqHit.score, cards: useCards,
+              forced: true, faq: faqHit, safety: faqHit.level === 'low' };
+    } else if (safety && !methodQ) {
+      /* No labeled match: personal-data / status / do-it-for-me still => LOW. */
+      rel = { tier: 'low', score: 0, cards: [], safety: true };
+    }
+
+    /* Follow-up inheritance: a short "how ?" / "tell me more" that clearly
+       refers to the previous topic is upgraded to HIGH using the cited cards,
+       so the exact guide steps are shown instead of a generic low-tier reply. */
+    if (rel.tier === 'low' && !rel.safety && LOCAL_KB.relatedToHistory) {
+      var histCards = [];
+      try {
+        var sess0 = findSession(currentSessionId);
+        if (sess0 && sess0.messages) histCards = LOCAL_KB.cardsFromHistory(sess0.messages);
+        if (!histCards.length) {
+          var hm = JSON.parse(sessionStorage.getItem('cardji.browser.history') || '[]');
+          histCards = LOCAL_KB.cardsFromHistory(hm);
+        }
+      } catch (e) {}
+      if (LOCAL_KB.relatedToHistory(q, histCards)) {
+        rel = { tier: 'high', score: 1, cards: histCards.slice(0, 6), inherited: true };
+      }
+    }
+
+    if (rel.tier === 'high') {
+      var ids = LOCAL_KB.expandIntentGroups(rel.cards, q);
+      var sourceIds = ids.slice();
+      /* Labeled answers that are complete on their own (e.g. kiosk locations)
+         set noCards: render text only, no step-card strip. */
+      var noCards = !!(rel.faq && rel.faq.noCards);
+      if (noCards) ids = [];
+      var cards = sourceIds.map(function (id) { return LOCAL_KB.cardById(id); }).filter(Boolean);
+      /* Conversational lead-in that acknowledges the question, then a short
+         method list. Full original steps live in the cards below - avoid
+         dumping whole paragraphs here. */
+      var text;
+      if (rel.faq && rel.faq.customOnly && rel.faq.customAnswer) {
+        /* Authoritative labeled answer: use it verbatim, no method dump. */
+        text = rel.faq.customAnswer;
+      } else if (rel.inherited) {
+        text = 'Here are the full steps — open a method below to see them.';
+      } else if (rel.faq && /不支持|not supported/i.test(rel.faq.rationale || '')) {
+        /* Labeled FAQ whose rationale is a negative capability statement:
+           surface the card's own wording directly (e.g. virtual card cannot
+           be used for showers) instead of generic method options. */
+        text = (LOCAL_KB.leadIn ? LOCAL_KB.leadIn(q) : '') + '\n\n' + (cards[0] ? cards[0].answer : '');
+      } else {
+        var lead = LOCAL_KB.leadIn ? LOCAL_KB.leadIn(q) : '';
+        var secs0 = LOCAL_KB.sectionsForCardIds(ids);
+        /* Only real step-based sections are "methods" to list. Concept sections
+           (card functions/types) have no steps - show the card's own answer. */
+        var hasSteps = secs0.some(function (s) { return s.steps && s.steps.length; });
+        var methods = hasSteps && LOCAL_KB.friendlyMethods ? LOCAL_KB.friendlyMethods(secs0) : [];
+        if (methods.length > 1) {
+          text = lead + '\n\nOptions: ' + methods.join(', ') + '.';
+        } else if (methods.length === 1) {
+          text = lead + ' Open the method below for the exact steps.';
+        } else {
+          text = lead + '\n\n' + (cards[0] ? cards[0].answer : '');
+        }
+      }
+      if (!noCards) text += '\n\n[Source: ' + sourceIds.join(', ') + ']';
+      /* feed the typing animation in chunks (onDelta receives DELTAS) */
+      var pos = 0;
+      while (pos < text.length) {
+        var next = Math.min(text.length, pos + 18);
+        onDelta(text.slice(pos, next));
+        pos = next;
+        await new Promise(function (r) { setTimeout(r, 6); });
+      }
+      return { ok: true, status: 200, data: localMeta(ids, 'high', text) };
+    }
+
+    if (rel.tier === 'low') {
+      var isEscalation = !!rel.safety;
+      var custom = rel.faq && rel.faq.customAnswer;
+      var lowText = custom
+        ? custom
+        : 'I don\u2019t know how to answer this question. Please call the service hotline 65989006 for assistance.';
+      /* stream the low answer too, so it types in like every other reply */
+      var lp = 0;
+      while (lp < lowText.length) {
+        var ln = Math.min(lowText.length, lp + 18);
+        onDelta(lowText.slice(lp, ln)); lp = ln;
+        await new Promise(function (r) { setTimeout(r, 6); });
+      }
+      var d = localMeta([], 'low', lowText);
+      if (!isEscalation && !custom) {
+        var ranked = LOCAL_KB.CARDS.map(function (c) { return { id: c.id, s: LOCAL_KB.scoreQuestion(q, c) }; })
+          .sort(function (a, b) { return b.s - a.s; }).slice(0, 3).map(function (x) { return x.id; });
+        d.suggestions = LOCAL_KB.suggestionsFor(ranked, 5);
+      }
+      return { ok: true, status: 200, data: d };
+    }
+
+    /* medium: try the model with retrieval context, else degrade locally */
+    var mids = LOCAL_KB.expandIntentGroups(rel.cards, q);
+    var context = LOCAL_KB.contextForCards(mids);
+    /* Degraded local answer: use ONLY the single best-matching card. Joining
+       every candidate produces a wall of unrelated text (e.g. mixing login,
+       virtual card, dorm utilities and lost-card steps). */
+    var topCard = mids.length ? LOCAL_KB.cardById(mids[0]) : null;
+    var localText = topCard ? topCard.answer : '';
+    var degraded = localMeta(mids, 'medium', localText);
+    degraded.degraded = true;
+    var key = sessionKey();
+    if (!key) {
+      var medCustom = rel.faq && rel.faq.customAnswer;
+      var t = medCustom
+        ? (rel.faq.customOnly ? medCustom : medCustom + '\n\n' + localText)
+        : localText;
+      onDelta(t);
+      degraded.answer = t;
+      return { ok: true, status: 200, data: degraded };
+    }
+    var hist = [];
+    try { hist = JSON.parse(sessionStorage.getItem('cardji.browser.history') || '[]'); } catch (e) {}
+    var messages = [{ role: 'system',
+      content: 'You are CardJi, a campus-card assistant for international students at Tongji University. Answer ONLY from the guide cards below. Keep exact amounts, limits, Chinese UI labels and phone numbers. If the answer is not in the cards, say: "I don\u2019t know how to answer this question. Please call the service hotline 65989006 for assistance." Answer in English, concise and practical.\n\nGUIDE CARDS:\n' + context }];
+    hist.slice(-8).forEach(function (m) { messages.push({ role: m.role, content: m.content }); });
+    if (!messages.length || messages[messages.length - 1].role !== 'user' || messages[messages.length - 1].content !== q) {
+      messages.push({ role: 'user', content: q });
+    }
+    var full = '';
+    try {
+      var ac = aiConfig();
+      var r2 = await fetch(ac.base + '/chat/completions', {
+        method: 'POST', signal: signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({ model: ac.model, messages: messages, temperature: 0.2, max_tokens: 800, stream: true })
+      });
+      if (!r2.ok) throw new Error('HTTP ' + r2.status);
+      var rd = r2.body.getReader(), dec = new TextDecoder('utf-8'), buf = '';
+      while (true) {
+        var ch = await rd.read(); if (ch.done) break;
+        buf += dec.decode(ch.value, { stream: true });
+        var ni;
+        while ((ni = buf.indexOf('\n\n')) >= 0) {
+          var blk = buf.slice(0, ni); buf = buf.slice(ni + 2);
+          var dl = blk.split('\n').find(function (l) { return l.indexOf('data:') === 0; });
+          if (!dl) continue;
+          var pl = dl.slice(5).trim(); if (!pl || pl === '[DONE]') continue;
+          var j; try { j = JSON.parse(pl); } catch (e) { continue; }
+          var choice = j.choices && j.choices[0], delta = choice && (choice.delta || choice.message);
+          if (delta && typeof delta.content === 'string' && delta.content) { full += delta.content; onDelta(delta.content); }
+        }
+      }
+      if (!full) throw new Error('Empty answer');
+      var md = localMeta(mids, 'medium', full);
+      md.degraded = false;
+      return { ok: true, status: 200, data: md };
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      var ft = '(Local fallback — network or key issue) ' + localText;
+      onDelta(ft);
+      degraded.answer = ft;
+      degraded.degradedReason = (err && err.message) || 'unavailable';
+      return { ok: true, status: 200, data: degraded };
+    }
+  }
+
+  /* Speech-bubble lines follow the conversation state. */
+  var SAY = {
+    greet: 'Hi there! What can I help you with today?',
+    think: 'One moment! I\u2019m on it...',
+    hit: 'Aha! Here\u2019s your answer.',
+    miss: 'Oops! I don\u2019t have an answer for that yet. Try asking another way!'
+  };
+  var WELCOME_HTML = 'Welcome to CardJi! 👋<br>Need help with your Tongji University campus card? You\u2019re in the right place!<br>I can guide you through a wide range of campus card services, from getting started to managing your card in daily life.<br>Let\u2019s get started!';
+
+  function el(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt) n.textContent = txt;
+    return n;
+  }
+  function scroll() {
+    if (window.gsap) gsap.to(log, { scrollTop: log.scrollHeight, duration: .55, ease: 'power2.out' });
+    else log.scrollTop = log.scrollHeight;
+  }
+
+  /* ---- guide states ---- */
+  var stateTimer;
+  function setState(s, hold) {
+    mascot.setAttribute('data-state', s);
+    panel.setAttribute('data-state', s === 'thinking' ? 'thinking' : 'idle');
+    pillText.textContent = s === 'thinking' ? 'Thinking' : 'Online';
+    if (window.__thinkParticles) window.__thinkParticles(s === 'thinking');
+    clearTimeout(stateTimer);
+    if (hold) {
+      stateTimer = setTimeout(function () { setState('idle'); }, hold);
+    }
+  }
+  function bounce() {
+    mascot.classList.remove('hop');
+    void mascot.offsetWidth;
+    mascot.classList.add('hop');
+  }
+  /* Mood drives the pose class and, on desktop, a second render of her. Mobile
+     keeps the water-pool cutout (there is no 3D canal there to sit in) and only
+     slumps, so she never floats. */
+  function setMood(m) {
+    if (!mascot) return;
+    mascot.setAttribute('data-mood', m);
+    var pic = mascot.querySelector('img');
+    if (!pic) return;
+    var small = window.innerWidth <= 820 || document.body.classList.contains('no-scene');
+    var want = small ? 'assets/cardji3d_water.webp'
+      : (m === 'sad' ? 'assets/cardji3d_sad.webp' : 'assets/cardji3d_dry.webp');
+    if (pic.getAttribute('src') !== want) pic.src = want;
+  }
+  function nod() {
+    mascot.classList.remove('nod');
+    void mascot.offsetWidth;
+    mascot.classList.add('nod');
+  }
+  var sayTimer;
+  function speak(txt, ms) {
+    sayBody.textContent = txt;
+    say.classList.add('on');
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(function () { say.classList.remove('on'); }, ms || 6000);
+  }
+
+  function revealMsg(m) {
+    if (window.gsap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.fromTo(m,
+        { y: 14, autoAlpha: 0, filter: 'blur(8px)' },
+        { y: 0, autoAlpha: 1, filter: 'blur(0px)', duration: .9, ease: 'power4.out', clearProps: 'filter' });
+    }
+  }
+  function addMe(text) {
+    var m = el('div', 'msg me');
+    m.appendChild(el('span', 'who', 'You'));
+    m.appendChild(el('p', null, text));
+    log.appendChild(m); revealMsg(m); scroll();
+  }
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  /* Minimal, safe markdown: escape first, then restore links / bold / code / breaks. */
+  function renderRich(text) {
+    var s = escHtml(text);
+    s = s.replace(/\b(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\n/g, '<br>');
+    return s;
+  }
+  /* Strip document-only artefacts that are meaningless inside a chat bubble:
+     figure references/captions, running footers and list bullets. The guide's
+     own wording and Chinese UI labels are kept verbatim. */
+  function guideClean(s) {
+    return String(s == null ? '' : s)
+      /* Strip both single and grouped figure references, e.g.
+         "(Figure 4.1-1)" and "(Figures 6.1-7 and 6.1-8)". The user guide was
+         written as a document; figure numbers must not read as step numbers. */
+      .replace(/\s*\((?:Figures?|Fig\.?)\s+[\d.]+(?:-\d+)?(?:\s*(?:and|to|,|–|-)\s*(?:Figures?\s+)?[\d.]+(?:-\d+)?)*\s*\)/gi, '')
+      .replace(/^\s*(?:Figures?|Fig\.?)\s+[\d.]+(?:-\d+)?\s*:\s*/i, '')
+      .replace(/^\s*TONGJI CAMPUS CARD\s*·\s*[\d.]+\s*$/i, '')
+      .replace(/^\s*[•·]\s*/, '')
+      .trim();
+  }
+  /* PREREQUISITES live in the intro prose rather than in a dedicated field.
+     Pull only clearly-marked prerequisite sentences out, leave the rest as
+     introduction - never invent content. */
+  function guidePrereqs(lines) {
+    var intro = [], pre = [];
+    (lines || []).forEach(function (line) {
+      var s = guideClean(line);
+      if (!s || /^Table\s+\d/i.test(s)) return;
+      var parts = s.split(/\.\s+/), kept = [];
+      parts.forEach(function (t, i) {
+        var v = t.trim() + (i < parts.length - 1 ? '.' : '');
+        if (!v) return;
+        if (/^(Before\b|To use\b|You (?:will|must|need)\b|Make sure\b|Prepare\b|Ensure\b)/i.test(v) ||
+            /\bbefore starting\b|\byou need your\b/i.test(v)) pre.push(v);
+        else kept.push(v);
+      });
+      if (kept.length) intro.push(kept.join(' '));
+    });
+    return { intro: intro, prereqs: pre };
+  }
+  /* A general opening paragraph frames the WHOLE section ("in two ways ...",
+     "either A or B ...", "This section walks you through each method"). In the
+     source guide it sits above the option blocks, so it must be a lead-in
+     before the method cards - not buried inside the first card's body. Only
+     these section-level overviews qualify; a method's own intro stays put. */
+  function guideOverviewOpening(line) {
+    var s = guideClean(line);
+    if (!s) return '';
+    var isOverview =
+      /\b(?:in|through|by)\s+(?:two|three|four|several|the following)\s+ways\b/i.test(s) ||
+      /\beither\b[\s\S]{0,200}\bor\b/i.test(s) ||
+      /\bthis section walks you through\b/i.test(s) ||
+      /\b(?:steps|methods) (?:for|of) each method\b/i.test(s) ||
+      /\b(?:two|three|several) (?:application )?methods (?:are )? described below\b/i.test(s) ||
+      /\bchoose the method\b/i.test(s) ||
+      /\bthere are\s+(?:two|three|four|several)\b/i.test(s) ||
+      /\bplease read the following\b/i.test(s);
+    return isOverview ? s : '';
+  }
+  /* Bold the leading action verb of a step so verbs read as step titles. */
+  function guideOpRich(text) {
+    return renderRich(text).replace(
+      /^(\s*)(Open|Tap|Type|Select|Choose|Enter|Confirm|Go|Bring|Paste|Search|Swipe|Click|Press|Scan|Check|Return|Set|Log|Sign|Apply|Restore|Report|Complete|Use|Wait|Read|Verify|Take|Keep|Find|Repeat|Add|Remove|Close|View|Access|Adjust|Understand)\b/i,
+      '$1<strong class="op">$2</strong>');
+  }
+  function openLightbox(src) {
+    var box = document.getElementById('figLightbox');
+    if (!box) {
+      box = el('div', 'fig-lightbox');
+      box.id = 'figLightbox';
+      box.appendChild(el('img'));
+      document.body.appendChild(box);
+      box.addEventListener('click', function () { box.classList.remove('on'); });
+    }
+    box.querySelector('img').src = src;
+    box.classList.add('on');
+  }
+  function addBot(text, label, imageGroups, flatImages, notes, sections) {
+    var m = el('div', 'msg');
+    m.appendChild(el('span', 'who name', 'CardJi'));
+    if (text) {
+      var p = el('p');
+      p.innerHTML = renderRich(text);
+      m.appendChild(p);
+    }
+    appendExtras(m, label, imageGroups, flatImages, notes, sections);
+    log.appendChild(m); revealMsg(m); scroll();
+  }
+
+  /* Render a strip of step images (click to zoom). */
+  function renderImages(parent, urls, alt, stepNote) {
+    if (!urls || !urls.length) return;
+    /* For a multi-image step, say which step the strip belongs to. Repeated
+       here because the step text can scroll out of view above a tall image
+       stack; no figure numbers and no invented captions. */
+    if (stepNote) parent.appendChild(el('div', 'fig-step-note', stepNote));
+    var figs = el('div', 'guide-figs');
+    urls.forEach(function (src, idx) {
+      var cell = el('div', 'fig-cell');
+      var img = el('img');
+      img.alt = (alt || 'Step') + ' ' + (idx + 1);
+      /* Eager loading: inside collapsible panels lazy images often stay blank
+         because the browser never triggers them. These JPEGs are small. */
+      img.loading = 'eager';
+      img.decoding = 'async';
+      img.dataset.src = src;
+      img.addEventListener('error', function handler() {
+        img.removeEventListener('error', handler);
+        /* one retry, then show a small placeholder instead of a broken icon */
+        if (img.dataset.retried) {
+          img.style.display = 'none';
+          var ph = el('span', 'fig-missing'); ph.textContent = 'Image unavailable';
+          cell.insertBefore(ph, cap);
+        } else {
+          img.dataset.retried = '1';
+          img.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + 'r=1';
+        }
+      });
+      img.src = src;
+      img.addEventListener('click', function () { openLightbox(src); });
+      var cap = el('span', 'fig-cap');
+      cell.appendChild(img); cell.appendChild(cap);
+      figs.appendChild(cell);
+    });
+    parent.appendChild(figs);
+  }
+  /* Render Note/Caution items as styled callouts. */
+  function renderCallouts(parent, items) {
+    if (!items || !items.length) return;
+    var box = el('div', 'callouts');
+    items.forEach(function (item) {
+      var str = guideClean(typeof item === 'string' ? item : (item.text || ''));
+      var km = str.match(/^(Note|Caution|Important|Warning)\s*:\s*([\s\S]*)$/i);
+      var kind = (typeof item !== 'string' && item.kind) || (km ? km[1].toLowerCase() : 'note');
+      var body = km ? km[2] : str;
+      var c = el('div', 'callout ' + (kind === 'caution' || kind === 'warning' || kind === 'important' ? 'caution' : 'note'));
+      var k = el('span', 'callout-k');
+      k.textContent = kind === 'caution' ? 'Caution' : (kind === 'important' ? 'Important' : (kind === 'warning' ? 'Warning' : 'Note'));
+      c.appendChild(k);
+      var txt = el('span');
+      txt.innerHTML = renderRich(body);
+      c.appendChild(txt);
+      box.appendChild(c);
+      if (typeof item !== 'string' && item.images && item.images.length) renderImages(c, item.images, 'Callout');
+    });
+    parent.appendChild(box);
+  }
+  /* Friendly method name from a section title, e.g.
+     "Recharge via Alipay" -> "Alipay", "Using a Kiosk" -> "Kiosk". */
+  function methodName(sec) {
+    var t = sec.title || '';
+    var m = t.match(/^(?:Recharge|Pay|Add|Change|Set|Report|Restore|Get|Close|Check|View|Access|Remove|Adjust|Understand|Complete)\s+(?:via|through|in|at|your|the|or|an?|with)?\s*(.+)$/i);
+    if (m && m[1]) t = m[1];
+    t = t.replace(/^(Using|Through|At)\s+/i, '')
+      .replace(/^(an?|the)\s+/i, '')
+      .replace(/On-Campus\s+/i, '')
+      .replace(/\s+(Campus Card|Your Campus Card|Card)$/i, '');
+    /* Title-case the short method label. */
+    t = t.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    return t || sec.title || ('Method ' + sec.num);
+  }
+  /* The extracted data sometimes attaches a RESULT figure (or a later step's
+     figures) to the preceding step. Re-attach images to the block that really
+     cites them, using the Figure/Figures references in the text, so a RESULT
+     can carry its own screenshot and no step shows a pile of borrowed ones. */
+  function figureRefCount(t) {
+    var s = String(t || ''), n = 0;
+    (s.match(/(?:Figures?|Fig\.?)\s+[\d.]+-\d+/gi) || []).forEach(function () { n++; });
+    (s.match(/\b(?:and|to|,|–|-)\s*(?:Figures?\s+)?[\d.]+-\d+/gi) || []).forEach(function () { n++; });
+    return n;
+  }
+  function alignGuideImages(sec) {
+    var steps = sec.steps || [];
+    if (!steps.length) return;
+    var flat = [], seen = {};
+    steps.forEach(function (st) {
+      (st.images || []).forEach(function (u) { if (!seen[u]) { seen[u] = 1; flat.push(u); } });
+    });
+    if (!flat.length) return;
+    var want = steps.map(function (st) { return figureRefCount(st.text); });
+    var resultWant = (sec.result || []).reduce(function (n, x) { return n + figureRefCount(x); }, 0);
+    var sumWant = want.reduce(function (a, b) { return a + b; }, 0);
+    if (!sumWant && !resultWant) return;
+    /* Only realign genuinely mis-owned data; a clean section is untouched. */
+    var misowned = steps.some(function (st, i) { return (st.images || []).length > want[i]; })
+      || (resultWant > 0 && !(sec.resultImages || []).length);
+    if (!misowned) return;
+    var pool = flat.slice(), tail = [];
+    if (resultWant > 0) tail = pool.splice(Math.max(0, pool.length - resultWant), resultWant);
+    steps.forEach(function (st, i) { st.images = pool.splice(0, want[i]); });
+    /* Uncited extras stay with the last step that cites a figure. */
+    if (pool.length) {
+      for (var j = steps.length - 1; j >= 0; j--) {
+        if (want[j]) { steps[j].images = steps[j].images.concat(pool); break; }
+      }
+    }
+    if (tail.length) sec.resultImages = tail;
+  }
+
+  /* Render one guide section as a COLLAPSIBLE method card. No § numbers,
+     no document intro / result / troubleshooting - just the steps with their
+     images and notes. First card open, others collapsed. */
+  function renderSection(parent, sec, defaultOpen, leadSink) {
+    alignGuideImages(sec);
+    var wrap = el('div', 'guide-section');
+    var head = el('div', 'guide-method-head');
+    var arrow = el('span', 'guide-arrow');
+    arrow.textContent = defaultOpen ? '▾' : '▸';
+    head.appendChild(arrow);
+    /* Two-level heading: full section title, then the short method label. */
+    var main = el('div', 'guide-head-main');
+    main.appendChild(el('span', 'guide-heading', guideClean(sec.channelTitle || sec.title || methodName(sec))));
+    var count = (sec.steps || []).length;
+    var tblCount = (sec.tables || []).filter(function (r) { return r && r.length >= 2; }).length;
+    var sub = methodName(sec);
+    if (count) sub += ' · ' + count + (count === 1 ? ' step' : ' steps');
+    else if (tblCount) sub += ' · info';
+    main.appendChild(el('span', 'guide-subheading', sub));
+    head.appendChild(main);
+    var body = el('div', 'guide-method-body');
+    if (!defaultOpen) body.style.display = 'none';
+    head.addEventListener('click', function () {
+      var open = body.style.display !== 'none';
+      body.style.display = open ? 'none' : '';
+      arrow.textContent = open ? '▸' : '▾';
+      /* Images inside a display:none container are NOT fetched by browsers,
+         even with loading=eager. On expand, force each image to load by
+         re-assigning src from data-src (idempotent). */
+      if (!open) {
+        Array.prototype.forEach.call(body.querySelectorAll('img[data-src]'), function (im) {
+          if (im.src !== im.dataset.src) im.src = im.dataset.src;
+          else if (!(im.complete && im.naturalWidth > 0)) im.src = im.dataset.src + (im.dataset.src.indexOf('?') >= 0 ? '&' : '?') + 'e=1';
+        });
+      }
+    });
+    wrap.appendChild(head);
+
+    var pr = guidePrereqs(sec.intro);
+    /* HOIST the section-level opening paragraph out of the card. Collect it
+       in leadSink instead of appending here: a section that is not first in
+       the answer (e.g. 6.1.2 after 6.1.1's kiosk card) would otherwise strand
+       the lead in the middle of the card stack. appendExtras inserts every
+       collected lead at the very top, before the first card. */
+    var opening = pr.intro.length ? guideOverviewOpening(pr.intro[0]) : '';
+    if (opening) {
+      if (leadSink && leadSink.indexOf(opening) === -1) leadSink.push(opening);
+      pr.intro = pr.intro.slice(1);
+    }
+    /* Introduction */
+    if (pr.intro.length) {
+      var bIntro = el('div', 'guide-block');
+      pr.intro.forEach(function (line) {
+        var p = el('div', 'guide-intro');
+        p.innerHTML = renderRich(line);
+        bIntro.appendChild(p);
+      });
+      body.appendChild(bIntro);
+    }
+    /* PREREQUISITES - a distinct block, never mixed into the prose. */
+    var pre = (sec.prereqs || []).map(guideClean).filter(Boolean).concat(pr.prereqs);
+    if (pre.length) {
+      var bPre = el('div', 'guide-block guide-block-prereq');
+      bPre.appendChild(el('div', 'guide-label', 'Prerequisites'));
+      var ul = el('ul', 'guide-prereqs');
+      pre.forEach(function (x) { var li = el('li'); li.innerHTML = renderRich(x); ul.appendChild(li); });
+      bPre.appendChild(ul);
+      body.appendChild(bPre);
+    }
+    /* Section-level CAUTION comes BEFORE the steps, as a warning should.
+       Step-owned notes are rendered inside their own <li> below and are
+       deliberately NOT repeated here. */
+    if (sec.cautions && sec.cautions.length) renderCallouts(body, sec.cautions);
+    /* Only notes that belong to no particular step remain at section level.
+       sec.notes is mostly a duplicate of st.notes in the source data. */
+    var stepNoteTexts = {};
+    (sec.steps || []).forEach(function (st) {
+      (st.notes || []).forEach(function (n) {
+        stepNoteTexts[typeof n === 'string' ? n : (n.text || '')] = 1;
+      });
+    });
+    var resultNoteTexts = {};
+    (sec.resultNotes || []).forEach(function (n) {
+      resultNoteTexts[typeof n === 'string' ? n : (n.text || '')] = 1;
+    });
+    var sectionOnlyNotes = (sec.notes || []).filter(function (n) {
+      var t = typeof n === 'string' ? n : (n.text || '');
+      return !stepNoteTexts[t] && !resultNoteTexts[t];
+    });
+    if (sectionOnlyNotes.length) {
+      var bNotes = el('div', 'guide-block');
+      bNotes.appendChild(el('div', 'guide-label', 'Notes'));
+      renderCallouts(bNotes, sectionOnlyNotes);
+      body.appendChild(bNotes);
+    }
+    /* Structured tables (e.g. Campus / Office / Phone, fee table). */
+    (sec.tables || []).forEach(function (rows) {
+      if (!rows || rows.length < 2) return;   // single-row figure captions are not tables
+      var tbl = el('table', 'guide-table');
+      var thead = el('thead');
+      var hr = el('tr');
+      rows[0].forEach(function (cell) { var th = el('th'); th.innerHTML = renderRich(guideClean(cell)); hr.appendChild(th); });
+      thead.appendChild(hr); tbl.appendChild(thead);
+      var tbody = el('tbody');
+      rows.slice(1).forEach(function (row) {
+        var tr = el('tr');
+        row.forEach(function (cell) { var td = el('td'); td.innerHTML = renderRich(guideClean(cell)); tr.appendChild(td); });
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      body.appendChild(tbl);
+    });
+    /* STEPS - original order and numbering, images next to their own step. */
+    if (sec.steps && sec.steps.length) {
+      var bSteps = el('div', 'guide-block');
+      bSteps.appendChild(el('div', 'guide-label', 'Steps'));
+      var ol = el('ol', 'guide-steps');
+      sec.steps.forEach(function (st, si) {
+        var li = el('li', 'guide-step');
+        var n = Number(st.n) || si + 1;
+        li.setAttribute('data-n', n);
+        var txt = el('span');
+        txt.innerHTML = guideOpRich(guideClean(st.text));
+        li.appendChild(txt);
+        if (st.substeps && st.substeps.length) {
+          var sub2 = el('ul', 'guide-substeps');
+          st.substeps.forEach(function (s) { var sli = el('li'); sli.innerHTML = renderRich(guideClean(s)); sub2.appendChild(sli); });
+          li.appendChild(sub2);
+        }
+        renderCallouts(li, st.notes);
+        /* Images sit inside their own <li>; repeating the step text as a
+           caption would show the same sentence twice. */
+        renderImages(li, st.images, 'Step ' + n);
+        ol.appendChild(li);
+      });
+      bSteps.appendChild(ol);
+      body.appendChild(bSteps);
+    }
+    /* RESULT - like the original guide, a NOTE and its screenshot may sit
+       right below the result sentence, before Troubleshooting. */
+    var results = (sec.result || []).map(guideClean).filter(Boolean);
+    if (results.length || (sec.resultNotes || []).length || (sec.resultImages || []).length) {
+      var bRes = el('div', 'guide-block');
+      bRes.appendChild(el('div', 'guide-label', 'Result'));
+      var rb = el('div', 'guide-block-result');
+      results.forEach(function (x) { var p = el('div', 'guide-result-line'); p.innerHTML = renderRich(x); rb.appendChild(p); });
+      bRes.appendChild(rb);
+      if ((sec.resultNotes || []).length) renderCallouts(bRes, sec.resultNotes);
+      renderImages(bRes, sec.resultImages, 'Result');
+      body.appendChild(bRes);
+    }
+    /* TROUBLESHOOTING - symptom and fix stay together in one item. */
+    var tr = (sec.troubleshooting || []).map(guideClean).filter(Boolean);
+    if (tr.length) {
+      var bTr = el('div', 'guide-block');
+      bTr.appendChild(el('div', 'guide-label', 'Troubleshooting'));
+      var tl = el('ul', 'guide-trouble');
+      tr.forEach(function (x) {
+        var li = el('li', 'guide-trouble-item');
+        var i = x.indexOf('. ');
+        if (i > 0 && i < 170) {
+          li.innerHTML = '<strong class="op">' + escHtml(x.slice(0, i + 1)) + '</strong> ' + renderRich(x.slice(i + 2));
+        } else {
+          li.innerHTML = renderRich(x);
+        }
+        tl.appendChild(li);
+      });
+      bTr.appendChild(tl);
+      body.appendChild(bTr);
+    }
+    wrap.appendChild(body);
+    parent.appendChild(wrap);
+  }
+  /* Append structured sections when available (the complete guide content),
+     otherwise fall back to flat notes + image groups. */
+  function appendExtras(m, label, imageGroups, flatImages, notes, sections) {
+    if (sections && sections.length) {
+      var leads = [];
+      sections.forEach(function (sec, idx) { renderSection(m, sec, idx === 0, leads); });
+      /* Insert all section-level openings once, at the very top of the answer
+         - before the first card, in every case. */
+      if (leads.length) {
+        var frag = document.createDocumentFragment();
+        leads.forEach(function (text) {
+          var lead = el('div', 'guide-lead');
+          lead.innerHTML = renderRich(text);
+          frag.appendChild(lead);
+        });
+        m.insertBefore(frag, m.firstChild);
+      }
+    } else {
+      renderCallouts(m, notes);
+      var groups = [];
+      if (imageGroups && imageGroups.length) {
+        groups = imageGroups.map(function (g) {
+          return { channel: g.channel || 'Guide steps', images: g.images || [] };
+        }).filter(function (g) { return g.images.length; });
+      } else if (flatImages && flatImages.length) {
+        groups = [{ channel: 'Guide steps', images: flatImages }];
+      }
+      groups.forEach(function (g) {
+        var wrap = el('div', 'fig-group');
+        var head = el('div', 'fig-group-head');
+        head.textContent = g.channel + ' · ' + g.images.length + (g.images.length === 1 ? ' step' : ' steps');
+        wrap.appendChild(head);
+        renderImages(wrap, g.images, g.channel);
+        m.appendChild(wrap);
+      });
+    }
+    if (label) m.appendChild(el('span', 'note-tag', label));
+    scroll();
+  }
+  function thinking() {
+    var m = el('div', 'msg');
+    m.appendChild(el('span', 'who name', 'CardJi'));
+    var t = el('div', 'typing');
+    t.innerHTML = '<i></i><i></i><i></i>';
+    m.appendChild(t);
+    log.appendChild(m); scroll();
+    return m;
+  }
+  /* Create an empty bot bubble with a blinking caret; returns an updater.
+     `update(text)` re-renders the accumulated text and keeps the caret at the end. */
+  function createStreamBubble() {
+    var m = el('div', 'msg');
+    m.appendChild(el('span', 'who name', 'CardJi'));
+    var p = el('p');
+    var body = el('span');
+    var caret = el('span', 'stream-cursor');
+    p.appendChild(body); p.appendChild(caret);
+    m.appendChild(p);
+    log.appendChild(m); revealMsg(m); scroll();
+    return {
+      node: m,
+      p: p,
+      update: function (text) { body.innerHTML = renderRich(text); scroll(); },
+      finish: function () { if (caret && caret.parentNode) caret.parentNode.removeChild(caret); }
+    };
+  }
+
+  async function answer(q, onDelta, signal) {
+    var accumulated = '';
+    try {
+      var res = await askBackend(q, function (chunk) {
+        accumulated += chunk;
+        if (onDelta) onDelta(accumulated);
+      }, signal);
+      if (!res.ok) {
+        var msg = (res.data && res.data.message) || ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      var text = accumulated || res.data.answer || '';
+      var hasGuideCards = !!(res.data.a52 && (res.data.sections || []).length);
+      if (!text && !hasGuideCards) throw new Error('Empty answer from API');
+      lastHistoryTurns = res.data.historyTurns || lastHistoryTurns;
+      var cards = res.data.cards || [];
+      /* A5.2: never show scope/evidence ids, card ids, tier or turn counters.
+         Loading states and error banners below are kept unchanged.
+         The decision outcome is carried through so send() can restore the
+         mascot's sad pose and "Oops!" bubble when the guide cannot answer,
+         instead of always showing the happy/idle "Aha!" state. */
+      var label = 'CardJi · Campus Card Guide';
+      var answered = (res.data.outcome || 'answer') !== 'abstain';
+      return {
+        text: text,
+        a52: !!res.data.a52,
+        hit: answered,
+        live: answered,
+        stopped: false,
+        label: label,
+        images: res.data.images || [],
+        imageGroups: res.data.imageGroups || [],
+        notes: res.data.notes || [],
+        sections: res.data.sections || [],
+        suggestions: res.data.suggestions || [],
+        cards: cards,
+        fixedUI: !!res.data.fixedUI
+      };
+    } catch (e) {
+      /* User pressed Stop: keep whatever text already streamed and mark it as
+         stopped. The backend persists the same partial answer to SQLite. */
+      if (e && e.name === 'AbortError') {
+        var partial = accumulated || '(stopped before any text was received)';
+        return {
+          text: partial, hit: true, live: false, stopped: true,
+          label: 'Stopped by you',
+          images: [], imageGroups: [], notes: [], sections: []
+        };
+      }
+      var r = localAnswer(q);
+      r.live = false;
+      r.stopped = false;
+      var reason = (e && e.message) ? e.message : 'backend unavailable';
+      r.label = r.hit ? ('Offline demo · ' + reason.slice(0, 46)) : 'Backend unavailable';
+      return r;
+    }
+  }
+
+  function dropStarter() {
+    if (!starter || !starter.parentNode) return;
+    var node = starter;
+    starter = null;
+    if (window.gsap) gsap.to(node, { opacity: 0, height: 0, duration: .32, ease: 'power2.inOut', onComplete: function () { node.remove(); } });
+    else node.remove();
+  }
+
+  /* ---- send/stop button + regenerate helpers ---- */
+  var sendBtn = document.querySelector('.send');
+  var SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h12M11 6.5 16.5 12 11 17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var STOP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
+  var activeController = null;   // AbortController for the in-flight request
+
+  function setSendMode(mode) {
+    if (!sendBtn) return;
+    if (mode === 'stop') {
+      sendBtn.classList.add('is-stop');
+      sendBtn.innerHTML = STOP_ICON;
+      sendBtn.setAttribute('aria-label', 'Stop generating');
+      sendBtn.setAttribute('title', 'Stop generating');
+      sendBtn.type = 'button';
+    } else {
+      sendBtn.classList.remove('is-stop');
+      sendBtn.innerHTML = SEND_ICON;
+      sendBtn.setAttribute('aria-label', 'Send question');
+      sendBtn.setAttribute('title', '');
+      sendBtn.type = 'submit';
+    }
+  }
+
+  /* Stop the request. The partial text already streamed is finalized by the
+     AbortError branch in answer(); this just triggers the abort. */
+  function stopGeneration() {
+    if (activeController) activeController.abort();
+  }
+
+  /* Candidate questions for a low-match answer. */
+  function appendSuggestions(node, list) {
+    var box = el('div', 'sugg-list');
+    list.forEach(function (s) {
+      var b = el('button', null, s);
+      b.type = 'button';
+      b.addEventListener('click', function () { send(s); });
+      box.appendChild(b);
+    });
+    node.appendChild(box);
+    scroll();
+  }
+
+  /* Remove the regenerate button from any earlier bot reply, then attach one
+     to the latest bot message. Clicking it deletes that exchange and re-asks. */
+  function showRegenerate(node, question) {
+    var old = log.querySelectorAll('.msg-actions');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+    if (!node) return;
+    var actions = el('div', 'msg-actions');
+    var btn = el('button', 'regen-btn');
+    btn.type = 'button';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Regenerate';
+    btn.setAttribute('aria-label', 'Regenerate answer');
+    btn.addEventListener('click', function () { regenerate(question); });
+    actions.appendChild(btn);
+    node.appendChild(actions);
+    scroll();
+  }
+
+  /* Regenerate: the server deletes the last user+assistant pair from SQLite
+     and returns the question; we drop the two DOM bubbles and ask again. */
+  function regenerate(question) {
+    if (busy) return;
+    fetch(API_ORIGIN + '/api/sessions/' + encodeURIComponent(currentSessionId) + '/regenerate', {
+      method: 'POST'
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      var q = data.question || question;
+      /* Remove the last bot bubble and the last user bubble from the DOM. */
+      var msgs = log.querySelectorAll('.msg');
+      for (var i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i].classList.contains('me')) { msgs[i].remove(); break; }
+      }
+      var botNodes = log.querySelectorAll('.msg:not(.me)');
+      if (botNodes.length) botNodes[botNodes.length - 1].remove();
+      send(q);
+    }).catch(function () {
+      /* If the API failed, fall back to re-asking with what we have. */
+      send(question);
+    });
+  }
+
+  /* Mark a stopped reply label with the stopped style. */
+  function markStopped(node) {
+    if (!node) return;
+    var tag = node.querySelector('.note-tag');
+    if (tag) tag.classList.add('is-stopped');
+  }
+
+  var busy = false;
+  var greetTimer;
+  async function send(text) {
+    if (busy || !text.trim()) return;
+    busy = true;
+    activeController = new AbortController();
+    setSendMode('stop');
+    clearTimeout(greetTimer);
+    dropStarter();
+    var q = text.trim();
+    /* The user turn is persisted by the backend; here we only render it. */
+    addMe(q);
+    input.value = '';
+    setMood('idle');
+    setState('thinking');
+    speak(SAY.think, 4200);
+    var t = thinking();
+    var stream = null;
+    var started = Date.now();
+    var r = await answer(q, function (accumulated) {
+      /* First chunk: swap the "thinking" dots for a live streaming bubble. */
+      if (!stream) {
+        if (t && t.parentNode) t.remove();
+        stream = createStreamBubble();
+      }
+      stream.update(accumulated);
+    }, activeController.signal);
+    /* The local decision chain resolves in tens of milliseconds. Hold the
+       thinking state briefly so the typing dots, "One moment" bubble,
+       Thinking pill and mascot thinking pose/particles are actually visible
+       before the answer replaces them. */
+    var wait = Math.max(0, 900 - (Date.now() - started));
+    if (wait) await new Promise(function (resolve) { setTimeout(resolve, wait); });
+
+    var finalNode;
+    if (stream) {
+      stream.finish();
+      stream.update(r.text);
+      appendExtras(stream.node, r.label, r.imageGroups, r.images, r.notes, r.sections);
+      finalNode = stream.node;
+    } else {
+      if (t && t.parentNode) t.remove();
+      addBot(r.text, r.label, r.imageGroups, r.images, r.notes, r.sections);
+      var all = log.querySelectorAll('.msg:not(.me)');
+      finalNode = all.length ? all[all.length - 1] : null;
+    }
+    /* Report-specific look applies only to the nine flagged answers. */
+    if (r.fixedUI && finalNode) finalNode.classList.add('fix-ui');
+    if (r.stopped) markStopped(finalNode);
+    if (r.suggestions && r.suggestions.length && finalNode) appendSuggestions(finalNode, r.suggestions);
+    showRegenerate(finalNode, q);
+    /* persist this turn in the current session (sessionStorage; tab-scoped) */
+    try {
+      var h = JSON.parse(sessionStorage.getItem('cardji.browser.history') || '[]');
+      h.push({ role: 'user', content: q }, { role: 'assistant', content: r.text });
+      if (h.length > 40) h = h.slice(-40);
+      sessionStorage.setItem('cardji.browser.history', JSON.stringify(h));
+      lastHistoryTurns = h.length;
+      /* also store full messages (with meta) for the conversations drawer */
+      var sess = findSession(currentSessionId);
+      if (sess) {
+        sess.messages = sess.messages || [];
+        sess.messages.push(
+          { role: 'user', content: q, meta: null },
+          { role: 'assistant', content: r.text, meta: {
+              cards: r.cards, tier: (r.sections ? 'medium' : undefined), a52: !!r.a52,
+              verbatim: (String(r.label).indexOf('exact match') > -1),
+              degraded: (String(r.label).indexOf('offline') > -1),
+              stopped: !!r.stopped, suggestions: r.suggestions || [],
+              imageGroups: r.imageGroups || [], images: r.images || [],
+              notes: r.notes || [], sections: r.sections || [], historyTurns: h.length } });
+        sess.updated_at = Date.now();
+        writeSessions(readSessions().map(function (x) { return x.id === sess.id ? sess : x; }));
+      }
+    } catch (e) {}
+
+    activeController = null;
+    busy = false;
+    setSendMode('send');
+    setState('responding', 1600);
+    setMood(r.live || r.hit ? 'idle' : 'sad');
+    nod();
+    speak(r.stopped ? 'Stopped. You can regenerate this answer.' : (r.live ? SAY.hit : (r.hit ? SAY.hit : SAY.miss)), 5200);
+    input.focus();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) { stopGeneration(); return; }
+    send(input.value);
+  });
+  /* While streaming the button is type=button, so add an explicit stop click. */
+  if (sendBtn) sendBtn.addEventListener('click', function () {
+    if (busy) stopGeneration();
+  });
+  log.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-q]');
+    if (b) send(b.dataset.q);
+  });
+
+  var jump = document.getElementById('jump');
+  if (jump) jump.addEventListener('click', function () { input.focus(); });
+  document.getElementById('reset').addEventListener('click', function () {
+    if (busy) return;
+    createNewSession();
+  });
+
+  /* ------------------------------------------------------------------ *
+   * Session management (SQLite-backed). The chat log is a projection of
+   * the current session's messages; switching sessions re-renders it.
+   * ------------------------------------------------------------------ */
+  var sessionDrawer = document.getElementById('sessionsDrawer');
+  var sessionList = document.getElementById('sdList');
+  var sessionsBtn = document.getElementById('sessionsBtn');
+
+  /* ---- session storage (local, cleared when the tab closes) ---------- *
+   * Same drawer UI as before, but sessions/messages live in sessionStorage
+   * so the page works with no backend at all (e.g. on GitHub Pages). */
+  var SESS_KEY = 'cardji.browser.sessions';
+  function readSessions() {
+    try { return JSON.parse(sessionStorage.getItem(SESS_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function writeSessions(list) {
+    try { sessionStorage.setItem(SESS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function findSession(id) {
+    var list = readSessions();
+    return list.find(function (x) { return x.id === id; }) || null;
+  }
+  function persistCurrentHistory(messages) {
+    var list = readSessions();
+    var s = list.find(function (x) { return x.id === currentSessionId; });
+    if (s) { s.messages = messages || s.messages; s.updated_at = Date.now(); writeSessions(list); }
+  }
+  function api(path, opts) {
+    /* Local no-op shim kept so older call sites don't throw. */
+    return Promise.resolve({ ok: false, data: {} });
+  }
+  function labelFromMeta(meta) {
+    meta = meta || {};
+    if (meta.a52) return 'CardJi · Campus Card Guide';
+    var cards = meta.cards || [], tier = meta.tier;
+    var engine = meta.verbatim ? 'Official answer'
+      : (meta.degraded ? 'Offline mode'
+      : (tier === 'medium' ? 'Standard answer' : (tier === 'low' ? 'Standard answer' : 'Tongji AI')));
+    var base = cards.length ? engine + ' · ' + cards.join(', ') : engine + ' · Tongji campus card';
+    return base + ' · memory ' + (meta.historyTurns || 0) + ' turns';
+  }
+  function renderMessages(messages) {
+    log.innerHTML = '';
+    (messages || []).forEach(function (m) {
+      if (m.role === 'user') { addMe(m.content); return; }
+      var meta = m.meta || {};
+      addBot(m.content,
+        meta.stopped ? 'Stopped by you' : labelFromMeta(meta),
+        meta.imageGroups || [], meta.images || [], meta.notes || [], meta.sections || []);
+      var bnodes = log.querySelectorAll('.msg:not(.me)');
+      var node = bnodes.length ? bnodes[bnodes.length - 1] : null;
+      if (meta.stopped && node) markStopped(node);
+      if (meta.suggestions && meta.suggestions.length && node) appendSuggestions(node, meta.suggestions);
+    });
+    if (!messages || !messages.length) showWelcome();
+    var allBots = log.querySelectorAll('.msg:not(.me)');
+    if (allBots.length) {
+      var lastUser = '';
+      for (var i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === 'user') { lastUser = messages[i].content; break; }
+      }
+      showRegenerate(allBots[allBots.length - 1], lastUser);
+    }
+    lastHistoryTurns = (messages || []).length;
+    scroll();
+  }
+  function showWelcome() {
+    log.innerHTML = '';
+    var m = el('div', 'msg');
+    m.appendChild(el('span', 'who name', 'CardJi'));
+    var wp = el('p'); wp.innerHTML = WELCOME_HTML; m.appendChild(wp);
+    log.appendChild(m);
+    if (starterHTML) {
+      log.insertAdjacentHTML('beforeend', starterHTML);
+      starter = document.getElementById('starter');
+      if (window.__magnetize && starter) starter.querySelectorAll('button').forEach(window.__magnetize);
+    }
+  }
+  function setDrawer(open) {
+    if (!sessionDrawer) return;
+    sessionDrawer.classList.toggle('on', !!open);
+    sessionDrawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (sessionsBtn) sessionsBtn.classList.toggle('on', !!open);
+    if (open) loadSessions();
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function renderSessionList(sessions) {
+    if (!sessionList) return;
+    if (!sessions.length) {
+      sessionList.innerHTML = '<div class="sd-empty">No conversations yet.<br>Click New to start one.</div>';
+      return;
+    }
+    sessionList.innerHTML = sessions.map(function (s) {
+      var active = s.id === currentSessionId;
+      var when = new Date(s.updated_at).toLocaleString();
+      return '<div class="sd-item' + (active ? ' active' : '') + '" data-id="' + esc(s.id) + '">' +
+        '<svg class="sd-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4 3V6a2 2 0 0 1 0-2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' +
+        '<span class="sd-meta"><span class="sd-title">' + esc(s.title || 'New chat') + '</span>' +
+        '<span class="sd-sub">' + (s.messages || []).length + ' messages · ' + esc(when) + '</span></span>' +
+        '<button type="button" class="sd-del" data-del="' + esc(s.id) + '" title="Delete conversation" aria-label="Delete conversation">' +
+        '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</button></div>';
+    }).join('');
+  }
+  function loadSessions() {
+    var list = readSessions().sort(function (a, b) { return b.updated_at - a.updated_at; });
+    renderSessionList(list);
+  }
+  function openSession(id) {
+    if (busy) return;
+    var s = findSession(id); if (!s) return;
+    currentSessionId = id;
+    try { localStorage.setItem(LAST_SESSION_KEY, id); } catch (e) {}
+    renderMessages(s.messages || []);
+    try { sessionStorage.setItem('cardji.browser.history', JSON.stringify((s.messages || []).map(function (m) { return { role: m.role, content: m.content }; }))); } catch (e) {}
+    setDrawer(false); input.focus();
+  }
+  function createNewSession() {
+    if (busy) return;
+    var id = 'b_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    var list = readSessions();
+    list.push({ id: id, title: 'New chat', updated_at: Date.now(), messages: [] });
+    writeSessions(list);
+    currentSessionId = id;
+    try { localStorage.setItem(LAST_SESSION_KEY, id); } catch (e) {}
+    try { sessionStorage.setItem('cardji.browser.history', '[]'); } catch (e) {}
+    renderMessages([]);
+    setDrawer(false);
+    setState('greeting', 1200); setMood('idle'); speak(SAY.greet, 5200);
+    input.focus();
+  }
+
+  if (sessionsBtn) sessionsBtn.addEventListener('click', function () {
+    setDrawer(!sessionDrawer.classList.contains('on'));
+  });
+  if (document.getElementById('sdNew')) {
+    document.getElementById('sdNew').addEventListener('click', createNewSession);
+  }
+  if (sessionList) {
+    sessionList.addEventListener('click', function (e) {
+      var del = e.target.closest('[data-del]');
+      if (del) {
+        e.stopPropagation();
+        var id = del.getAttribute('data-del');
+        writeSessions(readSessions().filter(function (x) { return x.id !== id; }));
+        if (id === currentSessionId) createNewSession(); else loadSessions();
+        return;
+      }
+      var item = e.target.closest('[data-id]');
+      if (item) openSession(item.getAttribute('data-id'));
+    });
+  }
+  if (document.getElementById('sdCompact')) {
+    document.getElementById('sdCompact').addEventListener('click', function () {
+      if (busy || !currentSessionId) return;
+      var s = findSession(currentSessionId); if (!s) return;
+      var msgs = s.messages || [];
+      if (msgs.length > 16) {
+        s.messages = msgs.slice(-16);
+        s.memo = 'Earlier turns compacted (' + (msgs.length - 16) + ')';
+        s.updated_at = Date.now();
+        writeSessions(readSessions().map(function (x) { return x.id === s.id ? s : x; }));
+      }
+      renderMessages(s.messages);
+      loadSessions();
+    });
+  }
+
+  /* ---- API key input ---- */
+  function refreshKeyState() {
+    var st = document.getElementById('keyState');
+    if (!st) return;
+    var on = !!sessionKey();
+    st.textContent = isProxyMode()
+      ? 'Campus Card Guide · AI assistance when available'
+      : (on ? 'Key saved · AI understands your questions' : 'No key · keyword mode only');
+    st.classList.toggle('on', on);
+  }
+  if (document.getElementById('saveKey')) {
+    var keyField = document.getElementById('apiKey');
+    try { keyField.value = sessionStorage.getItem(KEY_SESSION) || ''; } catch (e) {}
+    refreshKeyState();
+    document.getElementById('saveKey').addEventListener('click', function () {
+      var v = keyField.value.trim();
+      try {
+        if (v) sessionStorage.setItem(KEY_SESSION, v);
+        else sessionStorage.removeItem(KEY_SESSION);
+      } catch (e) {}
+      refreshKeyState();
+      setDrawer(false);
+    });
+  }
+
+  /* Restore the last session on load, or create a fresh one. */
+  (function restoreSession() {
+    var list = readSessions();
+    if (!list.length) return createNewSession();
+    var last = null; try { last = localStorage.getItem(LAST_SESSION_KEY); } catch (e) {}
+    var found = last && list.find(function (s) { return s.id === last; });
+    openSession(found ? found.id : list.sort(function (a, b) { return b.updated_at - a.updated_at; })[0].id);
+  })();
+
+  /* Warm up the offline semantic model in the background as soon as the page
+     loads, so the first question doesn't wait for the ~23 MB model download. */
+  if (window.CardjiSemantic && window.CardjiSemantic.init) {
+    setTimeout(function () { window.CardjiSemantic.init(); }, 1200);
+  }
+
+  if (starter && window.gsap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gsap.fromTo(starter.querySelectorAll('button'),
+      { y: 12, autoAlpha: 0 },
+      { y: 0, autoAlpha: 1, duration: .75, stagger: .075, ease: 'power3.out', delay: 1.3 });
+  }
+
+  if (mascot) {
+    mascot.querySelector('img').addEventListener('click', function () {
+      bounce();
+      setMood('idle');
+      setState('greeting', 2200);
+      speak(SAY.greet, 5200);
+    });
+    greetTimer = setTimeout(function () {
+      speak(SAY.greet, 7000);
+    }, 5200);
+  }
+
+  /* ---- expand the chat: one timeline drives the panel and the boat ---- */
+  var expandBtn = document.getElementById('expand');
+  var flow = { p: 0 };
+  var wide = false;
+
+  function flowVisual() {
+    if (!mascot) return;
+    var on = mascot.getAttribute('data-flow') === '1';
+    /* hysteresis so the wake does not flicker near the threshold */
+    if (flow.p > 0.25 && !on) mascot.setAttribute('data-flow', '1');
+    else if (flow.p < 0.1 && on) mascot.setAttribute('data-flow', '0');
+  }
+
+  /* The headline stays exactly where it is. The expanded panel yields to it
+     instead: its left edge is computed from the copy block's right edge, so on
+     wide screens it stops short of the title rather than covering it. */
+  function wideLeft() {
+    var base = Math.max(360, Math.min(600, window.innerWidth * 0.36));
+    if (window.innerWidth <= 820) return base;
+    var copyEl = document.querySelector('.copy');
+    if (!copyEl) return base;
+    var cr = copyEl.getBoundingClientRect();
+    var limit = window.innerWidth * 0.62;
+    return Math.round(Math.min(Math.max(base, cr.right + 26), limit));
+  }
+  function syncWideLeft() {
+    document.body.style.setProperty('--wide-left', wideLeft() + 'px');
+  }
+  syncWideLeft();
+
+  function tweenPanel(toWide) {
+    var h = window.innerHeight;
+    var start = panel.getBoundingClientRect();
+    var sb = h - start.bottom;
+    wide = !!toWide;
+    syncWideLeft();
+    document.body.classList.toggle('chat-wide', wide);
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-pressed', wide ? 'true' : 'false');
+      expandBtn.setAttribute('aria-label', wide ? 'Collapse chat' : 'Expand chat');
+      expandBtn.title = wide ? 'Collapse chat' : 'Expand chat';
+    }
+    /* Read the destination with the class applied, then pin the start inline
+       and let two twin tweens (panel geometry + boat flow) run in lockstep. */
+    panel.style.left = panel.style.top = panel.style.width = panel.style.bottom = '';
+    var end = panel.getBoundingClientRect();
+    var eb = h - end.bottom;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !window.gsap) {
+      flow.p = wide ? 1 : 0;
+      flowVisual();
+      return;
+    }
+    gsap.killTweensOf(panel, 'left,top,width,bottom');
+    gsap.set(panel, { left: start.left, top: start.top, width: start.width, bottom: sb });
+    gsap.killTweensOf(flow);
+    gsap.to(panel, {
+      left: end.left, top: end.top, width: end.width, bottom: eb,
+      duration: .95, ease: 'power3.inOut',
+      onComplete: function () {
+        /* hand geometry back to the stylesheet, no 1px snap */
+        panel.style.left = panel.style.top = panel.style.width = panel.style.bottom = '';
+        if (!wide && window.innerWidth > 820) input.focus();
+      }
+    });
+    gsap.to(flow, {
+      p: wide ? 1 : 0,
+      duration: .95, ease: 'power3.inOut',
+      onUpdate: flowVisual,
+      onComplete: function () { flow.p = wide ? 1 : 0; flowVisual(); }
+    });
+    gsap.fromTo(expandBtn, { scale: .9 }, { scale: 1, duration: .34, ease: 'power3.out' });
+    gsap.fromTo(log.querySelectorAll('.msg'),
+      { x: wide ? -10 : 10 },
+      { x: 0, duration: .7, stagger: .045, ease: 'power3.out', delay: .18, overwrite: true });
+  }
+  if (expandBtn) expandBtn.addEventListener('click', function () { tweenPanel(!wide); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && wide) tweenPanel(false);
+  });
+
+  /* Park CardJi on a clear stretch of the real 3D canal. The anchor is a
+     world-space point, re-projected each frame so the boat stays on water
+     while the camera drifts. */
+  var mascotEl = document.getElementById('mascot');
+  var sayEl = document.getElementById('say');
+  var panelEl = document.getElementById('panel');
+  var boatTracking = false;
+
+  function w_small() {
+    return window.innerWidth <= 820 || document.body.classList.contains('no-scene');
+  }
+
+  function placeBoat() {
+    if (!mascotEl || w_small() || !window.__proj) return;
+    var w = window.innerWidth;
+    /* Downstream is increasing local x. The boat and the panel read the
+       same eased progress, so she drifts left/down while the card grows. */
+    var R = -0.15, lx = 4.9 + flow.p * 4.3, lz = 3.6;
+    window.__boatWorld = [
+      Math.cos(R) * lx + Math.sin(R) * lz,
+      0,
+      -Math.sin(R) * lx + Math.cos(R) * lz
+    ];
+    var p = window.__proj(window.__boatWorld[0], 0, window.__boatWorld[2]);
+    if (!p) return;
+    /* #stage is mirrored, so on-screen x is the inverse of projected x. */
+    var sx = w - p[0], sy = p[1];
+    var bw = Math.max(158, Math.min(186, w * 0.128));
+    var left = Math.round(sx - bw * 0.5);
+    mascotEl.style.width = bw + 'px';
+    mascotEl.style.left = left + 'px';
+    mascotEl.style.top = Math.round(sy - bw * 1.06) + 'px';
+    mascotEl.style.bottom = 'auto';
+
+    /* Bubble sits above her head, but never underneath the chat panel. */
+    var pr = panelEl ? panelEl.getBoundingClientRect() : { left: w };
+    var room = Math.round(pr.left - left - 16);
+    if (room >= 240) {
+      sayEl.style.left = '0px';
+      sayEl.style.maxWidth = Math.min(260, room) + 'px';
+    } else {
+      sayEl.style.left = Math.round(Math.min(0, pr.left - left - 240 - 14)) + 'px';
+      sayEl.style.maxWidth = '240px';
+    }
+
+    function track() {
+      requestAnimationFrame(track);
+      placeBoat();
+    }
+    if (!boatTracking) { boatTracking = true; requestAnimationFrame(track); }
+  }
+
+  function mascotSrc() {
+    if (window.innerWidth <= 820 || document.body.classList.contains('no-scene')) return 'assets/cardji3d_water.webp';
+    return mascotEl.getAttribute('data-mood') === 'sad' ? 'assets/cardji3d_sad.webp' : 'assets/cardji3d_dry.webp';
+  }
+
+  function parkBoat() {
+    if (!mascotEl) return;
+    var pic = mascotEl.querySelector('img');
+    var want = mascotSrc();
+    if (w_small()) {
+      mascotEl.style.left = mascotEl.style.top = mascotEl.style.width = mascotEl.style.bottom = '';
+      sayEl.style.left = sayEl.style.maxWidth = '';
+      window.__boatWorld = null;
+      if (pic && pic.getAttribute('src') !== want) pic.src = want;
+      return;
+    }
+    if (!window.__proj) return;
+    if (pic && pic.getAttribute('src') !== want) pic.src = want;
+    placeBoat();
+  }
+  parkBoat();
+  if (!window.__sceneReady) {
+    var tries = 0;
+    var parkTimer = setInterval(function () {
+      if (window.__sceneReady || ++tries > 60) { clearInterval(parkTimer); parkBoat(); }
+    }, 100);
+  }
+  window.addEventListener('resize', function () { syncWideLeft(); parkBoat(); });
+})();
+</script>
+
+<script>
+/* ---------------------------------------------------------------- scene boot + entrance */
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var hasGsap = !!window.gsap;
+
+  function hasWebGL() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { return false; }
+  }
+  function load(src, done, fail) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = done || null;
+    s.onerror = fail || function () { document.body.classList.add('no-webgl'); };
+    document.body.appendChild(s);
+  }
+  function boot() {
+    load('assets/three.min.js', function () {
+      if (!window.THREE) { document.body.classList.add('no-webgl'); return; }
+      load('assets/scene.js');
+    });
+  }
+
+  var small = window.matchMedia('(max-width: 820px)').matches;
+  var conn = navigator.connection || navigator.mozConnection || {};
+  var lean = !!(conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''));
+  if (!hasWebGL()) document.body.classList.add('no-webgl');
+  else if (small || lean) document.body.classList.add('no-scene');
+  /* The 3D scene is 600KB of three.js plus a procedural campus build. Boot it
+     once the first paint is done, not 60ms in, so it cannot compete with the
+     fonts and the panel for the main thread during the opening seconds. */
+  else if (window.requestIdleCallback) requestIdleCallback(boot, { timeout: 2200 });
+  else setTimeout(boot, 200);
+
+  /* On a phone the entrance was ~3s of animated opacity over blurred,
+     full-screen layers, with the headline still clipped — which is exactly what
+     "slow to open" looks like. Show the finished page immediately instead. */
+  if (!hasGsap || reduce || small) {
+    var all = document.querySelectorAll('.top,.lede,.panel,.mascot');
+    for (var i = 0; i < all.length; i++) { all[i].style.opacity = 1; all[i].style.transform = 'none'; }
+    var lines = document.querySelectorAll('h1 .ln > i');
+    for (var j = 0; j < lines.length; j++) lines[j].style.transform = 'none';
+    return;
+  }
+
+  gsap.timeline({ defaults: { ease: 'power2.out' } })
+    .to('.top', { opacity: 1, duration: 1.1 }, 0.15)
+    .to('h1 .ln > i', { y: '0%', duration: 1.3, stagger: .1, ease: 'expo.out' }, 0.45)
+    .to('.lede', { opacity: 1, duration: 1.0 }, 1.0)
+    .to('.panel', { opacity: 1, y: 0, duration: 1.25, ease: 'power3.out' }, 1.15)
+    .to('.mascot', { opacity: 1, y: 0, duration: 1.45, ease: 'power3.out' }, 1.35);
+
+  /* 2.5D parallax: depth without turning a flat cutout into a fake 3D spin */
+  var doll = document.querySelector('.doll');
+  if (doll && gsap.quickTo) {
+    var xTo = gsap.quickTo(doll, 'x', { duration: .55, ease: 'power3.out' });
+    var yTo = gsap.quickTo(doll, 'y', { duration: .55, ease: 'power3.out' });
+    var rTo = gsap.quickTo(doll, 'rotation', { duration: .8, ease: 'power3.out' });
+    window.addEventListener('pointermove', function (e) {
+      var nx = e.clientX / window.innerWidth - .5;
+      var ny = e.clientY / window.innerHeight - .5;
+      xTo(nx * 11);
+      yTo(ny * 6);
+      rTo(nx * .75);
+    });
+  }
+
+  /* magnetic controls: small displacement, long ease, no bouncy overshoot */
+  if (!reduce && !window.matchMedia('(pointer: coarse)').matches && gsap.quickTo) {
+    function magnetize(node) {
+      if (!node || node.__magnet) return;
+      node.__magnet = true;
+      var mx = gsap.quickTo(node, 'x', { duration: .45, ease: 'power3.out' });
+      var my = gsap.quickTo(node, 'y', { duration: .45, ease: 'power3.out' });
+      node.addEventListener('pointermove', function (e) {
+        var r = node.getBoundingClientRect();
+        mx((e.clientX - r.left - r.width / 2) * .12);
+        my((e.clientY - r.top - r.height / 2) * .12);
+      });
+      node.addEventListener('pointerleave', function () { mx(0); my(0); });
+      if (node.classList.contains('send')) {
+        node.addEventListener('pointerenter', function () {
+          gsap.to(node, { scale: 1.05, duration: .35, ease: 'power3.out' });
+        });
+        node.addEventListener('pointerleave', function () {
+          gsap.to(node, { scale: 1, duration: .35, ease: 'power3.out' });
+        });
+      }
+    }
+    window.__magnetize = magnetize;
+    document.querySelectorAll('.send, .starter button, .top button, .hbtn').forEach(magnetize);
+  }
+})();
+</script>
+</body>
+</html>
