@@ -1810,9 +1810,9 @@
     else if (/replacement|replace my/i.test(q)) topic = 'KC-033';
     else if (/lost my|misplaced my|card was stolen/i.test(q)) topic = 'KC-030';
     else if (/(daily|spending|payment) limit/i.test(q)) topic = 'KC-012';
-    else if (last && /replacement|report.*lost|lost card/i.test(last.content)) {
+    else if (last && !/top[ -]?up|recharge|add money|password|limit|refund|close account/i.test(q) && /replacement|report.*lost|lost card/i.test(last.content)) {
       if (/what.*bring|documents/i.test(q)) topic = 'KC-034';
-      else if (/fee|cost|how much|money|balance/i.test(q)) topic = 'KC-033';
+      else if (/^(what about (the )?(money|balance)|how much (is it|does it cost)|what is the fee)/i.test(q)) topic = 'KC-033';
       else if (/online|on my phone/i.test(q)) topic = /RMB 20|replacement fee|new card/i.test(last.content) ? 'KC-033' : 'KC-030';
     }
     var hasLatin = /[a-z]/i.test(q);
@@ -1890,6 +1890,11 @@
     const last = history.filter(m => m.role === 'assistant').pop()?.content || '';
     const loss = /report.*lost|replacement|lost card|new card/i.test(last);
     const text = q.toLowerCase().replaceAll('’', "'");
+    const topUp = /top[ -]?up|add (money|funds)|recharge|load money/.test(text);
+    if (topUp && !/fail|pending|missing|not |didn|nothing|wrong|limit|refund|how much|maximum|minimum/.test(text)) {
+      if (/wechat|weixin/.test(text)) return [21, 'In WeChat, search for 校园宝 and tap 充饭卡. Choose 同济大学, enter your student ID and registered name, then select RMB 10–500. Tap 立即充值 and confirm payment.'];
+      if (/alipay/.test(text)) return [19, 'Search for 支付宝校园卡 in Alipay. Select 同济大学, enter your registered name and student ID, choose an amount and confirm payment. Allow a few minutes for the balance to update.'];
+    }
     if (/my (current )?balance|how much.*(left|on my card)/.test(text) && !/old card/.test(text)) {
       return [26, 'I can’t see your balance. In WeChat, open 同济大学移动门户 → Hall → Informatization services → Yikatong → User. Account Balance shows what you can spend now.'];
     }
