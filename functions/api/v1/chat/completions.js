@@ -95,7 +95,8 @@ export async function onRequestPost(context) {
     return json({ message: 'Forbidden origin' }, 403);
   }
 
-  if (!env.AI_KEY) {
+  const apiKey = String(env.AI_KEY || '').trim().replace(/^Bearer +/i, '').trim();
+  if (!apiKey) {
     return json({ message: 'Model is not configured on the server' }, 503);
   }
 
@@ -163,7 +164,7 @@ export async function onRequestPost(context) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${env.AI_KEY}`,
+        'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify(upstreamBody),
     });
@@ -175,8 +176,14 @@ export async function onRequestPost(context) {
     let detail = '';
     try { detail = (await upstream.text()).slice(0, 300); } catch (e) {}
     const status = upstream.status === 429 ? 429 : (upstream.status >= 500 ? 502 : upstream.status);
-    console.warn('upstream error', upstream.status, detail);
-    return json({ message: `Upstream error (${upstream.status})` }, status);
+    let reason = 'unspecified';
+    if (/invalid (api|key|token)|expired|unauthori[sz]ed|无效|过期|认证失败/i.test(detail)) reason = 'authentication';
+    else if (/quota|insufficient|余额|额度/i.test(detail)) reason = 'quota';
+    else if (/model.*(access|permission|denied|not found)|模型.*(权限|不存在)/i.test(detail)) reason = 'model_access';
+    else if (/region|country|ip address|白名单|校园网|地区/i.test(detail)) reason = 'network_policy';
+    else if (/<!doctype|<html/i.test(detail)) reason = 'html_error_page';
+    console.warn('upstream error', upstream.status, reason);
+    return json({ message: 'Upstream error (' + upstream.status + ')', reason }, status);
   }
 
   if (!stream) {
